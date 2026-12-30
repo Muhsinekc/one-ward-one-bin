@@ -30,6 +30,13 @@ const authOptions = {
     detectSessionInUrl: false,
   },
 }
+async function hash(code: string) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(code),
+  )
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+}
 Deno.serve(async (req) => {
   if (req.headers.get('origin') !== origin) return reply({}, 403)
   if (req.method === 'OPTIONS') return new Response('ok', { headers })
@@ -41,7 +48,7 @@ Deno.serve(async (req) => {
     return reply({}, 400)
   let stage = 'request'
   try {
-    const { kind, id, response } = await req.json()
+    const { kind, id, response, recovery, backupFor } = await req.json()
     if (kind !== 'register' && kind !== 'login') return reply({}, 400)
     if (!id) {
       stage = 'challenge'
@@ -98,17 +105,33 @@ Deno.serve(async (req) => {
           .length
       )
         return reply({}, 409)
-      stage = 'account'
-      email = crypto.randomUUID() + '@ward.passkey.invalid'
-      const created = await admin.createUser({ email, email_confirm: true })
-      if (!created.data.user) throw Error(created.error?.code)
-      uid = created.data.user.id
-      stage = 'store'
-      try {
-        await db`insert into owob.passkeys(credential,person,public_key,counter) values(${key.id},${uid},${btoa(String.fromCharCode(...key.publicKey))},${key.counter})`
-      } catch (e) {
-        await admin.deleteUser(uid)
-        throw e
+      if (recovery !== undefined) {
+        if (
+          typeof recovery !== 'string' ||
+          !/^([0-9a-f]{8}-){7}[0-9a-f]{8}$/.test(recovery)
+        )
+          return reply({}, 401)
+        const digest = await hash(recovery)
+        const [owner] =
+          await db`update owob.passkeys set credential=${key.id},public_key=${btoa(String.fromCharCode(...key.publicKey))},counter=${key.counter},recovery_hash=null where recovery_hash=${digest} returning person`
+        if (!owner) return reply({}, 401)
+        uid = owner.person
+        const account = await admin.getUserById(uid)
+        email = account.data.user?.email || ''
+        if (!email.endsWith('@ward.passkey.invalid')) return reply({}, 403)
+      } else {
+        stage = 'account'
+        email = crypto.randomUUID() + '@ward.passkey.invalid'
+        const created = await admin.createUser({ email, email_confirm: true })
+        if (!created.data.user) throw Error(created.error?.code)
+        uid = created.data.user.id
+        stage = 'store'
+        try {
+          await db`insert into owob.passkeys(credential,person,public_key,counter) values(${key.id},${uid},${btoa(String.fromCharCode(...key.publicKey))},${key.counter})`
+        } catch (e) {
+          await admin.deleteUser(uid)
+          throw e
+        }
       }
     } else {
       stage = 'login'
@@ -130,6 +153,18 @@ Deno.serve(async (req) => {
         await db`update owob.passkeys set counter=${result.authenticationInfo.newCounter} where credential=${response.id} and counter=${key.counter} returning person`
       if (!updated.length) return reply({}, 401)
       uid = key.person
+      if (backupFor) {
+        if (backupFor !== uid) return reply({}, 403)
+        const code = Array.from(
+          crypto.getRandomValues(new Uint32Array(8)),
+          (v) => v.toString(16).padStart(8, '0'),
+        ).join('-')
+        const digest = await hash(code)
+        const rows =
+          await db`update owob.passkeys set recovery_hash=${digest} where person=${uid} and credential=${response.id} returning person`
+        if (!rows.length) return reply({}, 403)
+        return reply({ code })
+      }
       const account = await admin.getUserById(uid)
       email = account.data.user?.email || ''
       if (!email.endsWith('@ward.passkey.invalid')) return reply({}, 403)
@@ -146,6 +181,7 @@ Deno.serve(async (req) => {
       token_hash: link.data.properties.hashed_token,
     })
     if (!data.session || data.user?.id !== uid) throw Error(error?.code)
+    if (recovery) await admin.signOut(data.session.access_token, 'others')
     return reply({
       access_token: data.session.access_token,
       refresh_token: data.session.refresh_token,

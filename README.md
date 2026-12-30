@@ -39,15 +39,25 @@ Shared sign-in, profiles, reports, comments and attachments use the dedicated Su
 
 Before a wider trial configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) and allow the actual network.html and network.html?recover=1 redirect URLs in Supabase Auth for each trusted origin. Open verification and recovery links in the initiating browser. Keep email confirmation enabled.
 
-A trusted project owner must verify the first administrator's identity, account UUID and ward ID independently. Replace both placeholders before running this in the Supabase SQL editor and confirm exactly one row returned.
+### Verification and safety
 
-```sql
-insert into owob.staff(person,area,role)
-select id,home,'admin' from owob.people
-where id='<account UUID>'::uuid and home=<ward ID>
-on conflict(person,area) do update set role='admin'
-returning person,area,role;
-```
+A resident can request verification from an unmanaged home ward. This grants no privileges. The project owner must check the member ID, ward details and authority independently with the local body. Do not collect identity documents in posts. Review pending requests in the project SQL editor and run the second statement only after replacing its placeholders. Never grant the role solely on the basis of a display name.
+
+    select r.person, p.name, w.*, r.created
+    from owob.requests r join owob.people p on p.id=r.person
+    join owob.wards w on w.id=r.area where p.home=r.area;
+
+    select owob.approve_ward('<member UUID>'::uuid, <ward ID>, '<verification method and date>');
+
+The badge indicates a project owner approved an admin. It does not imply government endorsement. Administrators must check crew identity and ward assignment before granting access. Reassign active pickups before removing crew. Record verification without any private document numbers.
+
+Residents can report a post or its comments. Administrators can read reasons in Moderation, hide a whole thread, dismiss reports or restore it with a reason. Refresh the feed to see changes. Reporters are not named in this queue. Hidden items remain available to the administrator. Previously signed media links may work for ten minutes. This queue covers the most recent 500 posts. Owners should also check older and unstaffed reports directly.
+
+    select p.area, f.post, f.reason, f.created
+    from owob.flags f join owob.posts p on p.id=f.post
+    where not f.closed order by f.created;
+
+Actions are logged in owob.audit. Posting, commenting and flagging share a per-account throttle. Review abuse, storage and audit growth during the pilot. Permanent deletion removes associated reports. Do not use this service for urgent risks.
 
 Use Team to assign crew. Test reporting, assignment, collection and verification with separate accounts before onboarding residents. Ward membership alone grants no staff rights.
 
@@ -129,7 +139,7 @@ Residents can change their display name and default ward. A report keeps its ori
 
 [Open One Ward One Bin](https://muhsinekc.github.io/one-ward-one-bin/) or [share a meeting pin](https://muhsinekc.github.io/one-ward-one-bin/map.html). GitHub Pages publishes only docs/ from main. Run `npm ci` and `node build-pages.js` after editing the public sources and commit the generated docs alongside the changes. Never copy local data into docs.
 
-The public site uses discoverable passkeys. Choose Create account once, save the passkey in a synced password manager or on a security key, then use Sign in with passkey. Each registration creates a separate account. A second device needs access to the same passkey. Losing the only copy means losing access. There is no email reset for these accounts. The local email workflow is separate. The public map and demo require no account.
+The public site uses discoverable passkeys. Choose Create account once, save the passkey in a synced password manager or on a security key, then use Sign in with passkey. Each registration creates a separate account. A second device needs access to the same passkey. After setting up your ward, open Account recovery, confirm the same passkey and store the one-time code privately. Only its digest is stored. A new code replaces the old one. Use Recover account on the login page to replace a lost passkey, then create a fresh recovery code. Existing access tokens can remain valid until expiry. Without a code or synced passkey, access cannot be restored. There is no email reset for these accounts. The local email workflow is separate. The public map and demo require no account.
 
 The ward-passkey Edge Function verifies WebAuthn on the server via SimpleWebAuthn. It accepts unauthenticated challenges and requires user verification before issuing any session. Deploy with JWT verification disabled only for this function. Apply the passkey migration first. Supabase provides server-only database and Auth credentials to the function. Never put them in docs. Random .invalid addresses are internal identifiers and cannot receive mail. No email is sent. The private tables hold public keys and short-lived single-use challenges.
 
@@ -143,4 +153,4 @@ Search and tiles use OpenStreetMap community services for light interactive use.
 
 Choose New post and optionally select a public landmark on the map. Press Use this pin in post to attach it. Coordinates are part of the message and visible to anyone who selects the ward. Never attach a private address. Review your attachment before posting. Original files may retain location metadata. My posts filters the latest 500 posts in the current ward. Media loads on demand to conserve bandwidth.
 
-Before a wider rollout, recruit verified local administrators and collection crews, set up a moderation and escalation process, add recovery for lost passkeys, and test uploads on physical Android and iOS devices. Map pins are resident-selected locations, not vehicle tracking.
+Before a wider rollout, recruit verified local administrators and collection crews, define moderation response times and an escalation contact, and test uploads on physical Android and iOS devices. Map pins are resident-selected locations, not vehicle tracking.

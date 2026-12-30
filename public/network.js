@@ -63,7 +63,7 @@ function login(mode = 'signin') {
  <p>${action('tour', 'Preview the dashboard', 'quiet')}</p><small>Try sample reports and collection routes without signing in.</small><hr>
  <h3>Your ward account</h3><p class="muted">Use your device’s screen lock or a security key. No email required.</p>
  <div class="inline">${action('login', 'Sign in with passkey', 'primary')}${action('register', 'Create account')}</div>
- <p id="authError" role="status"></p><small>New here? Create a passkey and keep it synced or backed up. Losing it means losing access. Email accounts are separate.</small></div></div>`
+ <p id="authError" role="status"></p><small>New here? Create a passkey and keep it synced or backed up. Save a recovery code after signing in. Email accounts are separate.</small><p>${action('lost', 'Recover account')}</p></div></div>`
     return
   }
   const signup = mode === 'signup',
@@ -155,6 +155,7 @@ function draw() {
     'Saved',
     'Following',
     'Alerts',
+    ...(!demo && role === 'admin' ? ['Moderation'] : []),
     ...(role === 'resident' ? [] : ['Operations']),
     ...(role === 'admin' ? ['Team'] : []),
   ]
@@ -180,6 +181,7 @@ function draw() {
          )}</div><small>Based on the latest ${posts.length} ward posts, up to 500. Times shown in India Standard Time.</small>`
      : ''
  }
+ ${demo ? '' : '<div class="sheet"><strong>' + (data.managed ? 'Admin verified by project owner' : 'Community ward · no verified admin') + '</strong><div class="toolsRow">' + (!data.managed ? (data.requested ? 'Verification pending' : action('requestAdmin', 'Request admin verification')) : '') + (hosted ? action('backupInfo', 'Account recovery') : '') + '</div><small>Use Report to flag harassment, spam, personal details or an unsafe comment. Reports are reviewed by ward admins when available. Never share private documents or recovery codes.</small></div>'}
  <div class="filters" ${['Team', 'Alerts'].includes(tab) ? 'hidden' : ''}><input type="search" aria-label="Search ward" placeholder="Search ward posts" value="${esc(query)}"><select aria-label="Collection stage" id="stage"><option value="">All stages</option>${['Reported', 'Assigned', 'Collected', 'Verified'].map((s) => '<option ' + (filter === s ? 'selected' : '') + '>' + s + '</option>').join('')}</select>${tab === 'Operations' ? action('export', 'Export CSV') : ''}</div>
  <div id="entries"></div>
  ${demo ? '' : '<p class="muted">Your member ID · ' + esc(uid) + '<br>Share this ID with your ward administrator only when requesting a crew role. Ward ID · ' + w.id + '</p>'}`
@@ -188,6 +190,7 @@ function draw() {
 function matching() {
   return data.posts
     .filter((p) => {
+      if (tab === 'Moderation' && !p.hidden && !p.reasons?.length) return false
       if (['Operations', 'Issues'].includes(tab) && p.kind !== 'Issue')
         return false
       if (tab === 'Operations' && data.role === 'crew' && p.crew !== uid)
@@ -318,7 +321,20 @@ function card(p) {
       ops += action('verify', 'Verify receipt')
     if (admin && p.stage !== 'Reported') ops += action('reopen', 'Reopen')
   }
+  if (!demo) {
+    ops += p.flagged
+      ? '<small>Reported for review</small>'
+      : action('flag', 'Report')
+    if (admin) {
+      ops += p.hidden
+        ? action('restore', 'Restore post')
+        : action('hide', 'Hide post')
+      if (p.reasons?.length) ops += action('dismiss', 'Dismiss reports')
+    }
+  }
   return `<div class="sheet" data-id="${p.id}"><div class="between"><strong>#${p.id} · ${esc(p.name)}</strong><span class="chip ${p.stage}">${issue ? p.stage : p.kind}</span></div>
+ ${p.hidden ? '<strong>Hidden from residents</strong>' : ''}
+ ${admin && p.reasons?.length ? '<p class="bad">Reports · ' + p.reasons.map(esc).join(' · ') + '</p>' : ''}
  <small>${date(p.created)}</small><p class="text">${postText(p.message)}</p>
  ${p.media ? '<div data-media="' + esc(p.media) + '">' + action('media', /\.(webm|mp4)$/.test(p.media) ? '▶ Load video' : 'Load photo') + '</div>' : ''}
  ${p.scheduled ? '<p class="traceLine">' + esc(p.crew_name) + ' · ' + date(p.scheduled) + (p.stage === 'Assigned' && new Date(p.scheduled) < new Date() ? ' · Overdue' : '') + '</p>' : ''}
@@ -332,6 +348,36 @@ const note =
   '<label>Note<textarea name="message" maxlength="500" required></textarea></label>'
 function reportForm(op, p) {
   active = p
+  if (op === 'flag')
+    return form(
+      'Report post or comment',
+      op,
+      '<p>Ward administrators can see the reason. Do not include personal details.' +
+        (data.managed
+          ? ''
+          : ' This ward has no verified administrator yet. Review is pending appointment.') +
+        '</p><label>Reason<textarea name="message" required minlength="3" maxlength="400"></textarea></label>',
+      'Send report',
+    )
+  if (['hide', 'restore', 'dismiss'].includes(op))
+    return form(
+      {
+        hide: 'Hide post and comments',
+        restore: 'Restore post',
+        dismiss: 'Dismiss reports',
+      }[op],
+      op,
+      '<p>This decision will be recorded. It closes current reports.</p>' +
+        note,
+      'Confirm decision',
+    )
+  if (op === 'requestAdmin')
+    return form(
+      'Request admin verification',
+      op,
+      '<p>The project owner must independently check your identity and authority for this ward. This request does not grant access. Share your member and ward IDs privately with the owner.</p>',
+      'Request review',
+    )
   if (op === 'publish')
     return form(
       'Post to this ward',
@@ -346,7 +392,7 @@ function reportForm(op, p) {
       'Add crew member',
       op,
       field('Member ID from this ward', 'target', '', 'maxlength="36"') +
-        '<small>Verify the person’s identity before granting access.</small>',
+        '<label><input type="checkbox" required name="checked" value="yes"> I independently verified this member’s identity and assignment to this ward.</label>',
       'Grant crew access',
     )
   if (op === 'assign') {
@@ -480,32 +526,21 @@ async function click(b) {
   }
   if (op === 'close') return dialog.close()
   if (op === 'tour') return preview()
-  if (hosted && (op === 'register' || op === 'login')) {
-    if (!window.SimpleWebAuthnBrowser?.browserSupportsWebAuthn())
-      throw Error('Open this page in a browser that supports passkeys.')
-    const request = async (body) => {
-      const { data, error } = await client.functions.invoke('ward-passkey', {
-        body,
-      })
-      if (error)
-        throw Error(
-          error.context?.status === 429
-            ? 'Too many requests. Try again in five minutes.'
-            : 'Passkey verification failed. Try signing in again with your saved passkey.',
-        )
-      return data
-    }
-    const { id, options } = await request({ kind: op })
-    const response = await (
-      op === 'register'
-        ? window.SimpleWebAuthnBrowser.startRegistration
-        : window.SimpleWebAuthnBrowser.startAuthentication
-    )({ optionsJSON: options })
-    const session = await request({ kind: op, id, response })
-    const { error } = await client.auth.setSession(session)
-    if (error) throw error
-    return init()
-  }
+  if (op === 'lost')
+    return form(
+      'Recover account',
+      'replaceKey',
+      '<p>Enter your saved single-use code. Choose a new passkey to replace the old one. Without a saved code, try your synced passkey.</p><label>Recovery code<input name="recovery" required autocomplete="off" type="password"></label>',
+      'Replace passkey',
+    )
+  if (op === 'backupInfo')
+    return form(
+      'Prepare for a lost passkey',
+      'createCode',
+      '<p>Confirm your current passkey to generate a one-time recovery code. Generating a new code invalidates your previous code.</p>',
+      'Confirm passkey',
+    )
+  if (hosted && (op === 'register' || op === 'login')) return authenticate(op)
   if (['signin', 'signup', 'reset'].includes(op)) return login(op)
   if (op === 'profile') return profile()
   if (op === 'refresh') return refresh()
@@ -526,9 +561,51 @@ async function click(b) {
   }
   if (op) reportForm(op, p)
 }
+async function authenticate(op, extra = {}) {
+  if (!window.SimpleWebAuthnBrowser?.browserSupportsWebAuthn())
+    throw Error('Open this page in a browser that supports passkeys.')
+  const request = async (body) => {
+    const { data, error } = await client.functions.invoke('ward-passkey', {
+      body,
+    })
+    if (error)
+      throw Error(
+        error.context?.status === 429
+          ? 'Too many requests. Try again in five minutes.'
+          : 'Passkey verification failed. Try signing in again with your saved passkey.',
+      )
+    return data
+  }
+  const { id, options } = await request({ kind: op })
+  const response = await (
+    op === 'register'
+      ? window.SimpleWebAuthnBrowser.startRegistration
+      : window.SimpleWebAuthnBrowser.startAuthentication
+  )({ optionsJSON: options })
+  const session = await request({ kind: op, id, response, ...extra })
+  if (extra.backupFor) {
+    dialog.innerHTML =
+      '<h2>Save your recovery code</h2><p>Store it in a safe place away from this device. Anyone with it can take over your account. It will not be shown again.</p><textarea readonly rows="4" aria-label="Recovery code">' +
+      esc(session.code) +
+      '</textarea>' +
+      action('close', 'I saved my code')
+    return
+  }
+  if (dialog.open) dialog.close()
+  const { error } = await client.auth.setSession(session)
+  if (error) throw error
+  return init()
+}
 async function submit(f) {
   const op = f.dataset.op
   const d = Object.fromEntries(new FormData(f))
+  if (op === 'createCode') return authenticate('login', { backupFor: uid })
+  if (op === 'replaceKey') {
+    const recovery = d.recovery.trim().toLowerCase()
+    if (!/^([0-9a-f]{8}-){7}[0-9a-f]{8}$/.test(recovery))
+      throw Error('Enter the entire saved code with dashes.')
+    return authenticate('register', { recovery })
+  }
   if (['signin', 'signup', 'reset', 'recover'].includes(op)) {
     const result =
       op === 'signin'
@@ -661,7 +738,10 @@ function resetAttachment() {
   attachmentURL = null
   $('#attachment')?.replaceChildren()
 }
-dialog.addEventListener('close', resetAttachment)
+dialog.addEventListener('close', () => {
+  resetAttachment()
+  if (!dialog.open) dialog.replaceChildren()
+})
 dialog.addEventListener('change', (e) => {
   if (e.target.name !== 'file') return
   resetAttachment()
