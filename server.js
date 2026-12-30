@@ -355,6 +355,6 @@ app.use((err, req, res, next) =>
     }),
 )
 const server = app.listen(Number(process.env.PORT ?? 4317), '127.0.0.1', () =>
-  console.log('http://127.0.0.1:' + server.address().port),
+  server.address() && console.log('http://127.0.0.1:' + server.address().port),
 )
 export default server
