@@ -577,6 +577,17 @@ async function submit(f) {
     const file = d.file
     delete d.file
     if (file?.size) {
+      const preview = $('#attachment img, #attachment video')
+      if (!preview || preview.error)
+        throw Error(
+          'This attachment cannot be read. Remove it or choose another file.',
+        )
+      if (
+        preview.tagName === 'VIDEO'
+          ? preview.readyState < 1 || !preview.videoWidth
+          : !preview.naturalWidth
+      )
+        throw Error('Wait for the preview to load or choose another file.')
       const ext = {
         'image/jpeg': 'jpg',
         'image/png': 'png',
@@ -672,6 +683,13 @@ dialog.addEventListener('change', (e) => {
     preview.controls = true
     preview.playsInline = true
   } else preview.alt = 'Attachment preview'
+  preview.onerror = () => {
+    const msg = document.createElement('p')
+    msg.className = 'bad'
+    msg.textContent =
+      'Cannot preview this file. Remove it or choose a different format.'
+    if (preview.isConnected) preview.replaceWith(msg)
+  }
   preview.src = attachmentURL = URL.createObjectURL(file)
   box.innerHTML = action(
     'detach',
