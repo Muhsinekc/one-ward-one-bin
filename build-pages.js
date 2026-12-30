@@ -80,7 +80,7 @@ writeFileSync(
     )
     .replace(
       '<span aria-current="page">Shared ward network</span>',
-      '<a href="#workspace">My ward ↓</a><button id="install">Install app</button>',
+      '<a href="#workspace">My ward ↓</a><a href="trial.html">Field guide</a><button id="install">Install app</button>',
     )
     .replace(
       '<script defer src="/supabase.js"',
@@ -107,6 +107,8 @@ copy(
 )
 copy('node_modules/@simplewebauthn/browser/LICENSE.md', 'passkeys-LICENSE.md')
 for (const name of [
+  'trial.html',
+  'trial.js',
   'home.js',
   'home.css',
   'journey.js',
@@ -118,5 +120,6 @@ for (const name of [
 ])
   copy('public/' + name, name)
 copy('node_modules/lucide/dist/umd/lucide.min.js', 'icons.js')
+copy('node_modules/qrcode-generator/dist/qrcode.mjs', 'qr.js')
 copy('node_modules/lucide/LICENSE', 'lucide-LICENSE.txt')
 writeFileSync(dest + '.nojekyll', '')

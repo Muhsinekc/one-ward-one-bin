@@ -1,3 +1,4 @@
+import { invitation, wardName, pending, trialPanel, blocked } from './trial.js'
 import { street } from './ward-scene.js'
 import { locationFields } from './india.js'
 const client = window.supabase.createClient(
@@ -32,6 +33,20 @@ let uid,
   loadId = 0,
   demo = false
 const hosted = document.body.hasAttribute('data-hosted')
+let invite = hosted ? invitation(location.hash) : null
+function clearInvite() {
+  if (invite) {
+    invite = null
+    history.replaceState(null, '', base)
+  }
+}
+function invitationNotice() {
+  return invite
+    ? '<div class="sheet"><strong>Ward invitation</strong><p>' +
+        esc(wardName(invite)) +
+        '</p>Check the details with your organiser before saving. This link does not verify staff access.</div>'
+    : ''
+}
 let pulse
 if (hosted) pulse = await import('./pulse.js')
 const base = new URL(hosted ? './' : 'network.html', location.href).href
@@ -64,7 +79,7 @@ function login(mode = 'signin') {
     root.innerHTML = `<div class="entry"><div class="story"><div><span class="over">ONE WARD ONE BIN · INDIA</span><h1>One country.<br><em>Ward by ward.</em></h1><p>Find your neighbourhood, plan a cleanup and follow waste from pickup to verification.</p><a href="map.html"><strong>Explore the India map →</strong></a></div></div>
  <div class="sheet"><span class="over">COMMUNITY PILOT</span><h2>Explore your ward</h2>
  <p>${action('tour', 'Preview the dashboard', 'quiet')}</p><small>Try sample reports and collection routes without signing in.</small><hr>
- <h3>Your ward account</h3><p class="muted">Use your device’s screen lock or a security key. No email required.</p>
+ ${invitationNotice()}<h3>Your ward account</h3><p class="muted">Use your device’s screen lock or a security key. No email required.</p>
  <div class="inline">${action('login', 'Sign in with passkey', 'primary')}${action('register', 'Create account')}</div>
  <p id="authError" role="status"></p><small>New here? Create a passkey and keep it synced or backed up. Save a recovery code after signing in. Email accounts are separate.</small><p>${action('lost', 'Recover account')}</p></div></div>`
     return
@@ -80,9 +95,9 @@ function login(mode = 'signin') {
  <div class="between">${action(signup || reset ? 'signin' : 'signup', signup || reset ? 'Back to sign in' : 'Create account')}${!reset ? action('reset', 'Forgot password?') : ''}</div>
  <hr><p>${action('tour', 'Preview the dashboard', 'quiet')}</p><small>Preview uses sample data only.</small></div></div>`
 }
-function profile() {
-  const w = data?.profile || {}
-  root.innerHTML = `<div class="sheet slim"><span class="over">YOUR WARD</span><h2>Choose your community</h2><p class="muted">Use the official spelling for each field. Members select their own ward. Do not include a street address.</p>
+function profile(useInvite = false) {
+  const w = { ...(data?.profile || {}), ...(useInvite ? invite : {}) }
+  root.innerHTML = `<div class="sheet slim"><span class="over">YOUR WARD</span><h2>Choose your community</h2>${useInvite ? invitationNotice() : ''}<p class="muted">Use the official spelling for each field. Members select their own ward. Do not include a street address.</p>
  <form data-op="profile">${field('Display name', 'name', w.name, 'maxlength="48"')}${locationFields(w, true)}${field('Ward number or name', 'ward', w.ward, 'maxlength="64"')}${send('Save and open ward')}${w.name ? action('refresh', 'Cancel') : ''}</form><p id="authError" class="bad"></p></div>`
 }
 async function rpc(op, args = {}) {
@@ -100,7 +115,8 @@ async function refresh() {
   const result = await rpc('feed')
   if (id !== loadId) return
   data = result
-  if (data.needsProfile) return profile()
+  if (data.needsProfile) return profile(!!invite)
+  if (invite && !pending(invite, data.profile)) clearInvite()
   area = data.area.id
   pulse?.connect(client, uid, area, toast, () => {
     if (tab === 'Alerts' && !dialog.open) refresh().catch(fail)
@@ -156,6 +172,8 @@ function draw() {
   const verified = issues.filter((p) => p.stage === 'Verified')
   const labels = [
     'Feed',
+    ...(hosted && !demo ? ['Ward trial'] : []),
+    ...(role === 'crew' ? ['My pickups'] : []),
     'Issues',
     ...(hosted ? ['Live map', 'Rankings'] : []),
     ...(demo ? [] : ['My posts']),
@@ -167,8 +185,8 @@ function draw() {
     ...(role === 'admin' ? ['Team'] : []),
   ]
   if (!labels.includes(tab)) tab = 'Feed'
-  root.innerHTML = `<div class="lead"><div><span class="over">${demo ? 'READ-ONLY PREVIEW' : esc(role.toUpperCase()) + ' · SHARED WARD'}</span><h1>Ward ${esc(w.ward)}</h1><p>${where(w)}</p></div>
- <div class="inline">${demo ? action('signin', 'Exit preview', 'deep') : action('publish', 'New post', 'deep') + action('profile', 'My ward') + action('refresh', 'Refresh')}</div></div>
+  root.innerHTML = `${!demo && invite ? invitationNotice() + action('joinWard', 'Review ward change') + action('ignoreInvite', 'Keep current ward') : ''}<div class="lead"><div><span class="over">${demo ? 'READ-ONLY PREVIEW' : esc(role.toUpperCase()) + ' · SHARED WARD'}</span><h1>Ward ${esc(w.ward)}</h1><p>${where(w)}</p></div>
+ <div class="inline">${role === 'crew' ? action('shift', 'My pickups · ' + posts.filter((p) => p.crew === uid && p.stage === 'Assigned').length, 'deep') : ''}${demo ? action('signin', 'Exit preview', 'deep') : action('publish', 'New post', 'deep') + action('profile', 'My ward') + action('refresh', 'Refresh')}</div></div>
  ${!demo && roles.length ? `<label>Workspace<select name="area">${[data.profile, ...roles.filter((r) => r.id !== data.profile.id)].map((r) => `<option value="${r.id}" ${r.id === area ? 'selected' : ''}>${esc(r.ward)} · ${where(r)}</option>`).join('')}</select></label>` : ''}
  <div class="navRow">${labels.map((n) => '<button aria-pressed="' + (n === tab) + '" data-tab="' + n + '">' + n + (n === 'Alerts' ? ' (' + data.alerts.filter((a) => !a.seen).length + ')' : '') + '</button>').join('')}</div>
  ${
@@ -189,7 +207,7 @@ function draw() {
      : ''
  }
  ${demo ? '' : '<div class="sheet"><strong>' + (data.managed ? 'Admin verified by project owner' : 'Community ward · no verified admin') + '</strong><div class="toolsRow">' + (!data.managed ? (data.requested ? 'Verification pending' : action('requestAdmin', 'Request admin verification')) : '') + (hosted ? action('backupInfo', 'Account recovery') : '') + '</div><small>Use Report to flag harassment, spam, personal details or an unsafe comment. Reports are reviewed by ward admins when available. Never share private documents or recovery codes.</small></div>'}
- <div class="filters" ${['Team', 'Alerts', 'Live map', 'Rankings'].includes(tab) ? 'hidden' : ''}><input type="search" aria-label="Search ward" placeholder="Search ward posts" value="${esc(query)}"><select aria-label="Collection stage" id="stage"><option value="">All stages</option>${['Reported', 'Assigned', 'Collected', 'Verified'].map((s) => '<option ' + (filter === s ? 'selected' : '') + '>' + s + '</option>').join('')}</select>${tab === 'Operations' ? action('export', 'Export CSV') : ''}</div>
+ <div class="filters" ${['Team', 'Alerts', 'Live map', 'Rankings', 'Ward trial', 'My pickups'].includes(tab) ? 'hidden' : ''}><input type="search" aria-label="Search ward" placeholder="Search ward posts" value="${esc(query)}"><select aria-label="Collection stage" id="stage"><option value="">All stages</option>${['Reported', 'Assigned', 'Collected', 'Verified'].map((s) => '<option ' + (filter === s ? 'selected' : '') + '>' + s + '</option>').join('')}</select>${tab === 'Operations' ? action('export', 'Export CSV') : ''}</div>
  <div id="entries"></div>
  ${demo ? '' : '<p class="muted">Your member ID · ' + esc(uid) + '<br>Share this ID with your ward administrator only when requesting a crew role. Ward ID · ' + w.id + '</p>'}`
   list()
@@ -197,6 +215,11 @@ function draw() {
 function matching() {
   return data.posts
     .filter((p) => {
+      if (
+        tab === 'My pickups' &&
+        (p.crew !== uid || p.stage !== 'Assigned' || p.hidden)
+      )
+        return false
       if (tab === 'Moderation' && !p.hidden && !p.reasons?.length) return false
       if (['Operations', 'Issues'].includes(tab) && p.kind !== 'Issue')
         return false
@@ -217,7 +240,7 @@ function matching() {
       )
     })
     .sort((a, b) =>
-      tab === 'Operations'
+      ['Operations', 'My pickups'].includes(tab)
         ? (a.stage === 'Verified') - (b.stage === 'Verified') ||
           (Date.parse(a.scheduled) || 0) - (Date.parse(b.scheduled) || 0)
         : 0,
@@ -226,6 +249,19 @@ function matching() {
 function list() {
   const box = $('#entries')
   pulse?.leaveMap()
+  if (tab === 'Ward trial') return trialPanel(box, data, uid, base)
+  if (tab === 'My pickups') {
+    const jobs = matching()
+    box.innerHTML =
+      '<div class="sheet"><h2>My pickups · ' +
+      jobs.length +
+      '</h2><p>Earliest first · IST. Refresh before starting a stop. Use your phone only when parked. Record measured weight and facility, or return a blocked pickup for review.</p>' +
+      action('refresh', 'Refresh assignments') +
+      '</div>' +
+      (jobs.map(card).join('') ||
+        '<p>No active pickups assigned to you in this ward.</p>')
+    return
+  }
   if (hosted && ['Live map', 'Rankings'].includes(tab))
     return pulse.panel(box, tab, data, demo, uid)
   if (tab === 'Alerts') {
@@ -326,7 +362,9 @@ function card(p) {
         p.stage === 'Reported' ? 'Assign pickup' : 'Reschedule',
       )
     if (data.role === 'crew' && p.crew === uid && p.stage === 'Assigned')
-      ops += action('collect', 'Record collection')
+      ops +=
+        action('collect', 'Record collection') +
+        action('returnPickup', 'Unable to collect')
     if (admin && p.stage === 'Collected')
       ops += action('verify', 'Verify receipt')
     if (admin && p.stage !== 'Reported') ops += action('reopen', 'Reopen')
@@ -345,7 +383,7 @@ function card(p) {
   return `<div class="sheet" data-id="${p.id}"><div class="between"><strong>#${p.id} · ${esc(p.name)}</strong><span class="chip ${p.stage}">${issue ? p.stage : p.kind}</span></div>
  ${p.hidden ? '<strong>Hidden from residents</strong>' : ''}
  ${admin && p.reasons?.length ? '<p class="bad">Reports · ' + p.reasons.map(esc).join(' · ') + '</p>' : ''}
- <small>${date(p.created)}</small><p class="text">${postText(p.message)}</p>
+ ${blocked(p) ? '<strong class="bad">Returned · Needs reassignment</strong>' : ''}<small>${date(p.created)}</small><p class="text">${postText(p.message)}</p>
  ${p.media ? '<div data-media="' + esc(p.media) + '">' + action('media', /\.(webm|mp4)$/.test(p.media) ? '▶ Load video' : 'Load photo') + '</div>' : ''}
  ${p.scheduled ? '<p class="traceLine">' + esc(p.crew_name) + ' · ' + date(p.scheduled) + (p.stage === 'Assigned' && new Date(p.scheduled) < new Date() ? ' · Overdue' : '') + '</p>' : ''}
  ${p.kg ? '<p>' + p.kg + ' kg · ' + esc(p.destination) + '</p>' : ''}
@@ -358,6 +396,24 @@ const note =
   '<label>Note<textarea name="message" maxlength="500" required></textarea></label>'
 function reportForm(op, p) {
   active = p
+  if (op === 'returnPickup')
+    return form(
+      'Return pickup #' + p.id,
+      op,
+      '<p>This ends the assignment and location sharing for this pickup. Your reason will be visible in ward activity. No weight will be recorded.</p><label>Reason<select required name="reason"><option value="">Choose a reason</option>' +
+        [
+          'Access blocked',
+          'Waste not found',
+          'Equipment unavailable',
+          'Unsafe to collect',
+          'Collection point closed',
+          'Other obstacle',
+        ]
+          .map((s) => '<option>' + s + '</option>')
+          .join('') +
+        '</select></label>',
+      'Return for review',
+    )
   if (op === 'flag')
     return form(
       'Report post or comment',
@@ -485,10 +541,11 @@ function exportCSV() {
     )
   }
   const rows = [
-    ['ID', 'Status', 'Pickup IST', 'Crew', 'kg', 'Facility'],
+    ['ID', 'Status', 'Latest obstacle', 'Pickup IST', 'Crew', 'kg', 'Facility'],
     ...matching().map((p) => [
       p.id,
       p.stage,
+      p.history.filter((e) => e.kind === 'Blocked').at(-1)?.note,
       p.scheduled ? date(p.scheduled) : '',
       p.crew_name,
       p.kg,
@@ -508,6 +565,19 @@ function exportCSV() {
 }
 async function click(b) {
   const op = b.dataset.action
+  if (op === 'joinWard') {
+    pulse?.leaveMap()
+    return profile(true)
+  }
+  if (op === 'ignoreInvite') {
+    clearInvite()
+    return draw()
+  }
+  if (op === 'shift') {
+    tab = 'My pickups'
+    filter = query = ''
+    return refresh()
+  }
   if (b.dataset.tab) {
     tab = b.dataset.tab
     if (tab === 'Alerts' && !demo) {
@@ -656,6 +726,7 @@ async function submit(f) {
   }
   if (op === 'profile') {
     await rpc('profile', d)
+    clearInvite()
     await pulse?.stop()
     area = null
     tab = 'Feed'
@@ -713,6 +784,17 @@ async function submit(f) {
     filter = ''
     query = ''
   } else {
+    if (op === 'returnPickup') {
+      const { error } = await client.rpc('return_pickup', {
+        job: active.id,
+        expected: active.version,
+        reason: d.reason,
+      })
+      if (error) throw error
+      dialog.close()
+      toast('Returned for review. The ward administrator has been alerted.')
+      return refresh()
+    }
     if (op === 'assign') d.scheduled += ':00+05:30'
     await rpc(op, {
       ...d,
@@ -855,6 +937,14 @@ async function init() {
     )
   await refresh()
 }
+window.addEventListener('hashchange', () => {
+  if (!hosted || !location.hash.startsWith('#join=')) return
+  invite = invitation(location.hash)
+  if (!dialog.open && !demo) {
+    if (!uid) login()
+    else refresh().catch(fail)
+  }
+})
 if (new URLSearchParams(location.search).get('preview') === '1') preview()
 else
   init().catch((e) => {

@@ -371,3 +371,57 @@ test('Public homepage keeps the truck, sorting panel and installation assets', (
       readFileSync('public/' + name, 'utf8'),
     )
 })
+
+test('Ward links round-trip local names without granting roles or carrying user IDs', async () => {
+  const { inviteLink, invitation, pending } = await import('./public/trial.js')
+  const ward = {
+    province: 'Kerala',
+    district: 'കോഴിക്കോട്',
+    council: 'North & South',
+    ward: '10',
+  }
+  const url = new URL(
+    inviteLink('https://example.org/app/?preview=1', {
+      ...ward,
+      role: 'admin',
+      id: 'SECRET',
+    }),
+  )
+  assert.equal(url.search, '')
+  assert.ok(!url.href.includes('SECRET'))
+  const parsed = invitation(url.hash + '&role=admin')
+  assert.deepEqual(parsed, ward)
+  assert.equal(pending(parsed, ward), false)
+  assert.ok(pending(parsed, { ...ward, ward: '11' }))
+  assert.equal(invitation('#join=province=Kerala'), null)
+})
+test('Trial handover separates returned stops from completed work', async () => {
+  const { snapshot } = await import('./public/trial.js')
+  const p = {
+    kind: 'Issue',
+    stage: 'Reported',
+    history: [{ kind: 'Blocked' }, { kind: 'Comment' }],
+  }
+  assert.deepEqual(
+    snapshot(
+      [
+        p,
+        { ...p, stage: 'Assigned', scheduled: '2025-01-02' },
+        { ...p, stage: 'Collected' },
+        { ...p, stage: 'Verified' },
+        { ...p, hidden: true },
+        { ...p, kind: 'Discussion' },
+      ],
+      Date.parse('2025-01-03'),
+    ),
+    {
+      total: 4,
+      returned: 1,
+      open: 1,
+      assigned: 1,
+      overdue: 1,
+      waiting: 1,
+      verified: 1,
+    },
+  )
+})

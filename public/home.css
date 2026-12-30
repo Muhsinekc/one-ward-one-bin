@@ -165,3 +165,129 @@ html:not([lang='en']) #journey h2 {
     white-space: normal;
   }
 }
+.trial {
+  overflow-wrap: anywhere;
+}
+.trial #qr svg {
+  max-width: 280px;
+  display: block;
+  margin: 10px auto;
+}
+.trial h3 {
+  margin-top: 24px;
+}
+.trial #checks label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 14px 0;
+}
+.trial #checks input {
+  width: 20px;
+  flex: none;
+}
+.trial .handover {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.handover div {
+  padding: 14px;
+  background: #edf4de;
+  border-radius: 14px;
+  font-size: 13px;
+}
+.handover strong {
+  display: block;
+  font-size: 25px;
+}
+.printOnly {
+  display: none;
+}
+.fieldGuide {
+  margin: 0;
+  color: #143f34;
+  background: #f8f8ef;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+.fieldGuide main {
+  max-width: 800px;
+  margin: auto;
+  padding: 5%;
+}
+.fieldGuide h1 {
+  font-size: clamp(32px, 6vw, 60px);
+  line-height: 1.05;
+  margin: 18px 0;
+}
+.fieldGuide h2 {
+  font-size: 20px;
+  margin-top: 26px;
+}
+.fieldGuide a,
+.trial a {
+  color: #126448;
+  font-weight: bold;
+}
+.fieldGuide li {
+  margin: 6px 0;
+}
+.plan {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 20px;
+}
+.plan p {
+  font-weight: bold;
+  font-size: 14px;
+  border-bottom: 1px solid #507363;
+  padding-bottom: 22px;
+}
+@media print {
+  .fieldGuide {
+    background: white;
+    font: 10pt/1.25 sans-serif;
+  }
+  .fieldGuide main {
+    padding: 0;
+    max-width: none;
+  }
+  .fieldGuide h1 {
+    font-size: 22pt;
+    margin: 6px 0;
+  }
+  .fieldGuide h2 {
+    font-size: 13pt;
+    margin: 10px 0 2px;
+  }
+  .fieldGuide ul {
+    margin: 4px 0;
+  }
+  .plan p {
+    margin: 4px 0;
+    font-size: 10pt;
+  }
+  body:has(.trial)
+    :is(
+      header,
+      .modeBar,
+      #journey,
+      aside,
+      #workspace > :not(#entries),
+      .trial > :not(.printOnly, #qr, h2, .over),
+      #toast
+    ) {
+    display: none !important;
+  }
+  body:has(.trial) .homeGrid {
+    display: block;
+  }
+  .trial {
+    text-align: center;
+  }
+  .trial .printOnly {
+    display: block;
+  }
+}

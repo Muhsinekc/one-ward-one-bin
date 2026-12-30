@@ -1,6 +1,9 @@
 const cacheName = 'ward-shell-v1'
 const shell = [
   './',
+  'trial.html',
+  'trial.js',
+  'qr.js',
   'home.js',
   'home.css',
   'journey.js',

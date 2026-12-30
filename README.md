@@ -165,3 +165,15 @@ The public homepage always shows the sorting guide and an illustrated truck jour
 - On duty, assigned crew can select a pickup and start GPS sharing with browser permission. Only share while in the collection vehicle. The position comes from the crew device and is rounded to three decimal places. Anyone who selects the ward can see the approximate position. Updates run every 20 seconds with the map visible. Stop before leaving the vehicle. The last point stops displaying after two minutes without updates. Explicit stop or assignment changes delete it. A stale database row left after a disconnect is purged on the next share. No route history is stored.
 - Install app uses the browser install prompt when available and provides manual instructions otherwise. The service worker caches only the public application shell for offline sorting. Live data, sign-in and map tiles require connectivity.
 - Build with node build-pages.js and run npm test. Apply Supabase migrations in order. Realtime requires the ward_signal table in the supabase_realtime publication. Check deployment and account isolation before expanding participation.
+
+## First ward trial
+
+Open [the printable field guide](https://muhsinekc.github.io/one-ward-one-bin/trial.html). Start on one route and agree the actual collection window with the local team. No ward or coordinator is selected by default.
+
+1. Check the official spelling and number. Complete verification as described above. Run the readiness checklist under Ward trial. It stays on this browser for this account and ward.
+2. Print the QR invitation or copy the ward link. The link contains only the four public location fields. It is editable and does not grant access to staff tools. Check it on a second phone before distribution. Existing users must explicitly review and save any change.
+3. After crew approval, refresh and use My pickups. Unable to collect returns a job to Reported, clears its assignment and GPS point, logs a reason and alerts the administrator, reporter and subscribers. Reassignment requires a fresh version.
+4. Review the handover totals and Operations CSV. Returned jobs are a subset of unassigned reports. The handover covers recent visible issues, not a shift-specific ledger. Do not enter duplicate weights for one truck load.
+5. Debrief on missed stops, device access, connectivity and privacy before inviting another group. Never use real household details in rehearsals.
+
+The invitation QR is generated locally with qrcode-generator. The field guide is included in the offline application shell. Live actions require connectivity. Apply the trial blocker migration before deploying the updated web client. The database rehearsal is in supabase/trial-test.sql.
