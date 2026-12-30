@@ -21,6 +21,48 @@
   padding-left: 12px;
   font-size: 14px;
 }
+#filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  background: white;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+#filters label {
+  font-weight: 700;
+  min-width: 0;
+}
+#filters select {
+  margin-top: 5px;
+  padding: 9px 5px;
+}
+#filters .exclude {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#filters input {
+  accent-color: var(--green);
+}
+#filters .line {
+  grid-column: 2/-1;
+}
+#resetIssues {
+  color: var(--green);
+  padding: 6px;
+}
+@media (max-width: 1160px) {
+  #filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #filters .line {
+    grid-column: 1/-1;
+  }
+}
 @font-face {
   font-family: Manrope;
   src: url(/font.woff2);

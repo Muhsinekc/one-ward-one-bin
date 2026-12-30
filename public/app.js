@@ -102,7 +102,7 @@ function article(p) {
  ${p.category ? '<div class="meta">' + icon('tag') + esc(p.category) + '</div>' : ''}
  ${p.flags?.length ? `<div class="review"><b>Flagged for review</b>${p.flags.map((f) => '<p>' + esc(f) + '</p>').join('')}<button data-do="dismiss">Dismiss flags</button></div>` : ''}
  ${p.status ? `<div class="line"><p class="meta">Resident update · ${p.status}</p>${p.mine ? '<button class="quiet" data-do="status">Update status</button>' : ''}</div>` : ''}
- ${p.status && !p.demo && p.status !== 'Resolved' ? `<div class="confirmations"><span>${icon('users')}${p.confirmations ?? 0} ${ml ? 'സ്ഥിരീകരണങ്ങൾ' : 'resident confirmations'}</span>${p.mine ? '' : `<button class="quiet ${marked('confirmIssue')}" data-do="confirmIssue" aria-pressed="${!!marked('confirmIssue')}">${marked('confirmIssue') ? (ml ? 'പിൻവലിക്കുക' : 'Withdraw confirmation') : ml ? 'ഞാനും കണ്ടു' : 'I saw this too'}</button>`}</div>` : ''}
+ ${p.status && !p.demo && p.status !== 'Resolved' ? `<div class="confirmations"><span>${icon('users')}${p.confirmations ?? 0} ${ml ? 'സ്ഥിരീകരണങ്ങൾ' : p.confirmations===1?'resident confirmation':'resident confirmations'}</span>${p.mine ? '' : `<button class="quiet ${marked('confirmIssue')}" data-do="confirmIssue" aria-pressed="${!!marked('confirmIssue')}">${marked('confirmIssue') ? (ml ? 'പിൻവലിക്കുക' : 'Withdraw confirmation') : ml ? 'ഞാനും കണ്ടു' : 'I saw this too'}</button>`}</div>` : ''}
  ${p.status && p.history?.at(-1)?.note ? `<p class="latest"><b>${ml ? 'പുതിയ വിവരം' : 'Latest update'}</b> · ${esc(p.history.at(-1).note)}</p>` : ''}
  ${p.history?.length ? `<details><summary>Issue history</summary><ol><li>Reported · ${time(p.created)}</li>${p.history.map((h) => '<li>' + esc(h.status) + ' · ' + time(h.created) + '<br>' + esc(h.note) + '</li>').join('')}</ol></details>` : ''}
  <div class="actions">
@@ -118,6 +118,74 @@ function article(p) {
      : ''
  }
  </article>`
+}
+let filters = {}
+const keyOf = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase()
+function filterIssues(visible, found) {
+  const panel = $('#filters')
+  panel.hidden = view !== 'Issue tracker'
+  if (panel.hidden) return found
+  const ml = localStorage.getItem('language') === 'ml'
+  const issues = visible.filter((p) => p.status)
+  const field = (key, title, items) => {
+    if (!items.has(filters[key])) filters[key] = ''
+    const opts = Array.from(
+      items,
+      ([value, text]) =>
+        `<option value="${esc(value)}" ${filters[key] === value ? 'selected' : ''}>${esc(text)}</option>`,
+    ).join('')
+    return `<label>${title}<select data-filter="${key}">${opts}</select></label>`
+  }
+  const choices = (key, title) =>
+    new Map([
+      ['', title],
+      ...issues
+        .map((p) => p[key] || 'Other')
+        .sort()
+        .map((s) => [keyOf(s), s]),
+    ])
+  panel.innerHTML =
+    field(
+      'ward',
+      ml ? 'സ്ഥലം' : 'Locality',
+      choices('ward', ml ? 'എല്ലാം' : 'All localities'),
+    ) +
+    field(
+      'category',
+      ml ? 'ഇനം' : 'Category',
+      choices('category', ml ? 'എല്ലാം' : 'All categories'),
+    ) +
+    field(
+      'order',
+      ml ? 'ക്രമം' : 'Sort by',
+      new Map([
+        ['', ml ? 'പുതിയത്' : 'Newest first'],
+        ['old', ml ? 'പഴയത്' : 'Oldest first'],
+        ['votes', ml ? 'സ്ഥിരീകരണങ്ങൾ' : 'Most confirmed'],
+      ]),
+    ) +
+    `<label class="exclude"><input type="checkbox" data-filter="real" ${filters.real ? 'checked' : ''}>${ml ? 'മാതൃകകൾ ഒഴിവാക്കുക' : 'Hide samples'}</label>`
+  const matches = found.filter(
+    (p) =>
+      (!filters.real || !p.demo) &&
+      (!filters.ward || keyOf(p.ward) === filters.ward) &&
+      (!filters.category || keyOf(p.category || 'Other') === filters.category),
+  )
+  if (filters.order === 'old') matches.reverse()
+  if (filters.order === 'votes')
+    matches.sort((a, b) => (b.confirmations || 0) - (a.confirmations || 0))
+  panel.innerHTML += `<div class="line"><strong>${matches.length} ${ml ? 'പരാതികൾ' : matches.length === 1 ? 'report' : 'reports'}</strong><button id="resetIssues">${ml ? 'മായ്ക്കുക' : 'Reset filters'}</button></div>`
+  $('#resetIssues').onclick = () => go('Issue tracker')
+  return matches
+}
+$('#filters').onchange = (e) => {
+  const key = e.target.dataset.filter
+  if (!key) return
+  filters[key] = key === 'real' ? e.target.checked : e.target.value
+  render()
+  document
+    .querySelector('[data-filter="' + key + '"]')
+    .focus({ preventScroll: true })
 }
 function render() {
   $('#account').innerHTML = user
@@ -155,7 +223,7 @@ function render() {
     view === 'Review queue'
       ? posts
       : posts.filter((p) => p.marks.includes('hide') === (view === 'Hidden'))
-  const found = visible.filter(
+  let found = visible.filter(
     (p) =>
       ({
         'Review queue': p.flags?.length,
@@ -175,6 +243,7 @@ function render() {
         .toLowerCase()
         .includes(q),
   )
+  found = filterIssues(visible, found)
   const players = Array.from(document.querySelectorAll('article video')).map(
     (video) => ({
       video,
@@ -185,7 +254,7 @@ function render() {
   $('#feed').innerHTML =
     (view === 'My ward' ? '<p class="side">' + esc(user.ward) + '</p>' : '') +
     (found.map(article).join('') ||
-      `<div class="card empty"><h2>No posts here yet</h2><p>${q ? 'Try a different search.' : tab === 'Videos' ? 'Share an MP4 or WebM video from your area.' : 'Browse the community or share a local update.'}</p><button data-view="Community" class="primary">Show all posts</button></div>`)
+      `<div class="card empty"><h2>${view === 'Issue tracker' ? 'No matching reports' : 'No posts here yet'}</h2><p>${view === 'Issue tracker' ? 'Reset filters or choose another status.' : q ? 'Try a different search.' : tab === 'Videos' ? 'Share an MP4 or WebM video from your area.' : 'Browse the community or share a local update.'}</p><button data-view="Community" class="primary">Show all posts</button></div>`)
   for (const { video, id, playing } of players) {
     const replacement = document.querySelector('#' + id + ' video')
     if (replacement && replacement.src === video.src) {
@@ -221,6 +290,7 @@ function go(v, t = 'All posts') {
     pending = { view: v }
     return auth(false)
   }
+  filters = {}
   view = v
   tab = t
   $('#search').value = ''

@@ -56,6 +56,12 @@ npm start
 
 Only set this after verifying the account in the current database. The queue is local. It sends no emails or external notifications. On a phone, find it under **Menu**.
 
+## Working with reports
+
+Open **Issue tracker** to filter by status, locality and category. Select **Hide samples** to see resident posts only. Sort by age or independent confirmations. Confirmation counts reflect user reports and do not measure urgency or establish official verification.
+
+Sign in with another test account and choose **I saw this too** on an open resident report. One account can confirm once and withdraw its confirmation. Resolving a report resets the count so a reopened issue starts fresh. The latest note appears on the post and earlier notes remain in its history.
+
 ## Languages and status updates
 
 The header language switch translates the main navigation and selected controls between English and Malayalam. Some guidance, errors and status text remain in English. Posts and comments remain in their original language.
