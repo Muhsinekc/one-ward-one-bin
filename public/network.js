@@ -32,6 +32,8 @@ let uid,
   loadId = 0,
   demo = false
 const hosted = document.body.hasAttribute('data-hosted')
+let pulse
+if (hosted) pulse = await import('./pulse.js')
 const base = new URL(hosted ? './' : 'network.html', location.href).href
 function toast(s) {
   const box = $('#toast')
@@ -51,6 +53,7 @@ function form(title, op, contents, button) {
   if (!dialog.open) dialog.showModal()
 }
 function login(mode = 'signin') {
+  pulse?.reset()
   demo = false
   data = null
   area = null
@@ -58,7 +61,7 @@ function login(mode = 'signin') {
   tab = 'Feed'
   $('#out').hidden = true
   if (hosted) {
-    root.innerHTML = `<div class="entry"><div class="story"><div><span class="over">ONE WARD ONE BIN · INDIA</span><h1>One country.<br><em>Ward by ward.</em></h1><p>Find your neighbourhood, plan a cleanup and follow waste from pickup to verification.</p><a href="map.html"><strong>Explore the India map →</strong></a></div>${street}</div>
+    root.innerHTML = `<div class="entry"><div class="story"><div><span class="over">ONE WARD ONE BIN · INDIA</span><h1>One country.<br><em>Ward by ward.</em></h1><p>Find your neighbourhood, plan a cleanup and follow waste from pickup to verification.</p><a href="map.html"><strong>Explore the India map →</strong></a></div></div>
  <div class="sheet"><span class="over">COMMUNITY PILOT</span><h2>Explore your ward</h2>
  <p>${action('tour', 'Preview the dashboard', 'quiet')}</p><small>Try sample reports and collection routes without signing in.</small><hr>
  <h3>Your ward account</h3><p class="muted">Use your device’s screen lock or a security key. No email required.</p>
@@ -99,6 +102,9 @@ async function refresh() {
   data = result
   if (data.needsProfile) return profile()
   area = data.area.id
+  pulse?.connect(client, uid, area, toast, () => {
+    if (tab === 'Alerts' && !dialog.open) refresh().catch(fail)
+  })
   draw()
 }
 function preview() {
@@ -151,6 +157,7 @@ function draw() {
   const labels = [
     'Feed',
     'Issues',
+    ...(hosted ? ['Live map', 'Rankings'] : []),
     ...(demo ? [] : ['My posts']),
     'Saved',
     'Following',
@@ -182,7 +189,7 @@ function draw() {
      : ''
  }
  ${demo ? '' : '<div class="sheet"><strong>' + (data.managed ? 'Admin verified by project owner' : 'Community ward · no verified admin') + '</strong><div class="toolsRow">' + (!data.managed ? (data.requested ? 'Verification pending' : action('requestAdmin', 'Request admin verification')) : '') + (hosted ? action('backupInfo', 'Account recovery') : '') + '</div><small>Use Report to flag harassment, spam, personal details or an unsafe comment. Reports are reviewed by ward admins when available. Never share private documents or recovery codes.</small></div>'}
- <div class="filters" ${['Team', 'Alerts'].includes(tab) ? 'hidden' : ''}><input type="search" aria-label="Search ward" placeholder="Search ward posts" value="${esc(query)}"><select aria-label="Collection stage" id="stage"><option value="">All stages</option>${['Reported', 'Assigned', 'Collected', 'Verified'].map((s) => '<option ' + (filter === s ? 'selected' : '') + '>' + s + '</option>').join('')}</select>${tab === 'Operations' ? action('export', 'Export CSV') : ''}</div>
+ <div class="filters" ${['Team', 'Alerts', 'Live map', 'Rankings'].includes(tab) ? 'hidden' : ''}><input type="search" aria-label="Search ward" placeholder="Search ward posts" value="${esc(query)}"><select aria-label="Collection stage" id="stage"><option value="">All stages</option>${['Reported', 'Assigned', 'Collected', 'Verified'].map((s) => '<option ' + (filter === s ? 'selected' : '') + '>' + s + '</option>').join('')}</select>${tab === 'Operations' ? action('export', 'Export CSV') : ''}</div>
  <div id="entries"></div>
  ${demo ? '' : '<p class="muted">Your member ID · ' + esc(uid) + '<br>Share this ID with your ward administrator only when requesting a crew role. Ward ID · ' + w.id + '</p>'}`
   list()
@@ -218,6 +225,9 @@ function matching() {
 }
 function list() {
   const box = $('#entries')
+  pulse?.leaveMap()
+  if (hosted && ['Live map', 'Rankings'].includes(tab))
+    return pulse.panel(box, tab, data, demo, uid)
   if (tab === 'Alerts') {
     box.innerHTML =
       action('read', 'Mark all read') +
@@ -500,6 +510,11 @@ async function click(b) {
   const op = b.dataset.action
   if (b.dataset.tab) {
     tab = b.dataset.tab
+    if (tab === 'Alerts' && !demo) {
+      query = ''
+      filter = ''
+      return refresh()
+    }
     query = ''
     filter = ''
     draw()
@@ -525,6 +540,10 @@ async function click(b) {
     return
   }
   if (op === 'close') return dialog.close()
+  if (op === 'signin' && demo) {
+    location.href = base
+    return
+  }
   if (op === 'tour') return preview()
   if (op === 'lost')
     return form(
@@ -542,7 +561,10 @@ async function click(b) {
     )
   if (hosted && (op === 'register' || op === 'login')) return authenticate(op)
   if (['signin', 'signup', 'reset'].includes(op)) return login(op)
-  if (op === 'profile') return profile()
+  if (op === 'profile') {
+    pulse?.leaveMap()
+    return profile()
+  }
   if (op === 'refresh') return refresh()
   if (op === 'export') return exportCSV()
   if (op === 'read') {
@@ -634,6 +656,7 @@ async function submit(f) {
   }
   if (op === 'profile') {
     await rpc('profile', d)
+    await pulse?.stop()
     area = null
     tab = 'Feed'
     query = ''
@@ -783,7 +806,8 @@ document.addEventListener('submit', (e) => {
 })
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[type=button],[data-tab],[data-remove]')
-  if (b) guard(b, () => click(b))
+  if (b && (root.contains(b) || dialog.contains(b)) && !b.closest('#pulseMap'))
+    guard(b, () => click(b))
 })
 root.addEventListener('input', (e) => {
   if (e.target.type === 'search') {
@@ -797,6 +821,7 @@ root.addEventListener('change', (e) => {
     list()
   }
   if (e.target.name === 'area') {
+    pulse?.leaveMap()
     area = Number(e.target.value)
     tab = 'Feed'
     filter = ''
@@ -806,6 +831,7 @@ root.addEventListener('change', (e) => {
 })
 $('#out').onclick = () =>
   guard($('#out'), async () => {
+    await pulse?.stop()
     const { error } = await client.auth.signOut({ scope: 'local' })
     if (error) throw error
     loadId++

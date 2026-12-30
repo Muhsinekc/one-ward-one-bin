@@ -53,7 +53,35 @@ function html(file, connect, images) {
 }
 writeFileSync(
   dest + 'index.html',
-  html('network.html', host, host)
+  html(
+    'network.html',
+    host + ' wss://ogwlouufkyoabdnuccmv.supabase.co',
+    host + ' https://tile.openstreetmap.org',
+  )
+    .replace(
+      '</head>',
+      `<link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="home.css">
+    <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="app-192.png"><meta name="theme-color" content="#124737">
+    <script defer src="icons.js"></script><script defer src="leaflet/leaflet.js"></script>
+    <script type="module" src="home.js"></script></head>`,
+    )
+    .replace(
+      '<span>INDIA</span>',
+      `<select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option></select>`,
+    )
+    .replace(
+      '<div class="wrap" id="workspace">',
+      `<div id="journey"></div>
+    <div class="homeGrid"><aside><div class="card" id="binPanel"></div></aside><section id="portal"><div class="wrap" id="workspace">`,
+    )
+    .replace(
+      '<dialog id="editor">',
+      `</section></div><dialog id="sortModal"></dialog><dialog id="editor">`,
+    )
+    .replace(
+      '<span aria-current="page">Shared ward network</span>',
+      '<a href="#workspace">My ward ↓</a><button id="install">Install app</button>',
+    )
     .replace(
       '<script defer src="/supabase.js"',
       '<script defer src="passkeys.js"></script><script defer src="/supabase.js"',
@@ -78,4 +106,17 @@ copy(
   'passkeys.js',
 )
 copy('node_modules/@simplewebauthn/browser/LICENSE.md', 'passkeys-LICENSE.md')
+for (const name of [
+  'home.js',
+  'home.css',
+  'journey.js',
+  'pulse.js',
+  'manifest.webmanifest',
+  'app-192.png',
+  'app-512.png',
+  'sw.js',
+])
+  copy('public/' + name, name)
+copy('node_modules/lucide/dist/umd/lucide.min.js', 'icons.js')
+copy('node_modules/lucide/LICENSE', 'lucide-LICENSE.txt')
 writeFileSync(dest + '.nojekyll', '')

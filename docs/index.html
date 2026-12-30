@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ogwlouufkyoabdnuccmv.supabase.co; img-src 'self' data: blob: https://ogwlouufkyoabdnuccmv.supabase.co; media-src 'self' blob: https://ogwlouufkyoabdnuccmv.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ogwlouufkyoabdnuccmv.supabase.co wss://ogwlouufkyoabdnuccmv.supabase.co; img-src 'self' data: blob: https://ogwlouufkyoabdnuccmv.supabase.co https://tile.openstreetmap.org; media-src 'self' blob: https://ogwlouufkyoabdnuccmv.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -12,20 +12,24 @@
     <link rel="stylesheet" href="./network.css" />
     <script defer src="passkeys.js"></script><script defer src="./supabase.js"></script>
     <script type="module" src="./network.js"></script>
-  </head>
+  <link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="home.css">
+    <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="app-192.png"><meta name="theme-color" content="#124737">
+    <script defer src="icons.js"></script><script defer src="leaflet/leaflet.js"></script>
+    <script type="module" src="home.js"></script></head>
   <body data-hosted>
     <header>
       <div class="netBar">
         <a href="./"><img width="35" src="./icon.svg" alt="" />One Ward One Bin</a
-        ><span>INDIA</span><button id="out" hidden>Sign out</button>
+        ><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option></select><button id="out" hidden>Sign out</button>
       </div>
     </header>
     <div class="modeBar">
       <a href="map.html">Explore India ↗</a><a href="?preview=1">Dashboard preview</a
-      ><span aria-current="page">Shared ward network</span>
+      ><a href="#workspace">My ward ↓</a><button id="install">Install app</button>
     </div>
-    <div class="wrap" id="workspace"><p>Opening the ward network…</p></div>
-    <dialog id="editor"></dialog>
+    <div id="journey"></div>
+    <div class="homeGrid"><aside><div class="card" id="binPanel"></div></aside><section id="portal"><div class="wrap" id="workspace"><p>Opening the ward network…</p></div>
+    </section></div><dialog id="sortModal"></dialog><dialog id="editor"></dialog>
     <div id="toast" role="status" hidden></div>
   </body>
 </html>

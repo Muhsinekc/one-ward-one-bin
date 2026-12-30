@@ -324,7 +324,50 @@ test('Public build loads passkeys and keeps credentials server-side', () => {
 
 test('Public map and reporting assets match their sources', () => {
   for (const file of ['map.js', 'map.css', 'network.css']) {
-    assert.equal(readFileSync('docs/' + file, 'utf8'), readFileSync('public/' + file, 'utf8'))
+    assert.equal(
+      readFileSync('docs/' + file, 'utf8'),
+      readFileSync('public/' + file, 'utf8'),
+    )
   }
   assert.match(readFileSync('docs/map.html', 'utf8'), /id="attach"/)
+})
+
+test('Ward hotspot cells group nearby pins and exclude hidden or verified reports', async () => {
+  const { clusters } = await import('./public/pulse.js')
+  const issue = {
+    kind: 'Issue',
+    stage: 'Reported',
+    message: 'Public site\n📍 18.52000,73.85000',
+  }
+  assert.deepEqual(
+    clusters([
+      issue,
+      { ...issue, message: 'Near\n📍 18.52011,73.85011' },
+      { ...issue, hidden: true },
+      { ...issue, stage: 'Verified' },
+      { ...issue, kind: 'Idea' },
+      { ...issue, message: 'No pin' },
+    ]),
+    [{ lat: 18.52, lng: 73.85, n: 2 }],
+  )
+})
+test('Public homepage keeps the truck, sorting panel and installation assets', () => {
+  const html = readFileSync('docs/index.html', 'utf8')
+  assert.ok(
+    html.indexOf('id="journey"') >= 0 &&
+      html.indexOf('id="journey"') < html.indexOf('id="workspace"'),
+  )
+  assert.match(html, /id="binPanel"/)
+  for (const name of [
+    'pulse.js',
+    'home.js',
+    'journey.js',
+    'home.css',
+    'sw.js',
+    'manifest.webmanifest',
+  ])
+    assert.equal(
+      readFileSync('docs/' + name, 'utf8'),
+      readFileSync('public/' + name, 'utf8'),
+    )
 })

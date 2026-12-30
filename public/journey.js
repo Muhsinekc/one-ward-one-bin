@@ -1,6 +1,6 @@
 import { street } from './ward-scene.js'
 const ml = localStorage.getItem('language') === 'ml'
-const t = (en, mal) => (ml ? mal : en)
+const t = (en, mal) => (ml ? mal : window.journeyText?.(en) || en)
 const paths = [
   [
     t('Wet', 'ജൈവം'),
