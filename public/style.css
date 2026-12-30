@@ -1,3 +1,26 @@
+.confirmations,
+.confirmations span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.confirmations {
+  justify-content: space-between;
+  background: #f0f7f3;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #225a45;
+}
+.confirmations .quiet {
+  color: var(--green);
+}
+.latest {
+  border-left: 3px solid var(--green);
+  padding-left: 12px;
+  font-size: 14px;
+}
 @font-face {
   font-family: Manrope;
   src: url(/font.woff2);

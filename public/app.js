@@ -87,6 +87,9 @@ function media(p) {
     : `<img class="media" alt="${p.description ? esc(p.description) : p.demo ? 'Illustrative canal cleanup in Kerala' : 'Community photo from ' + esc(p.ward)}" src="${p.media}" data-do="photo" tabindex="0" role="button">`
 }
 function article(p) {
+  const ml =
+    document.documentElement.lang === 'ml' ||
+    localStorage.getItem('language') === 'ml'
   const marked = (a) => (p.marks.includes(a) ? 'picked' : '')
   return `<article class="card" id="post-${p.id}" data-id="${p.id}">
  <div class="line"><div class="author">${avatar(p.name)}
@@ -99,6 +102,8 @@ function article(p) {
  ${p.category ? '<div class="meta">' + icon('tag') + esc(p.category) + '</div>' : ''}
  ${p.flags?.length ? `<div class="review"><b>Flagged for review</b>${p.flags.map((f) => '<p>' + esc(f) + '</p>').join('')}<button data-do="dismiss">Dismiss flags</button></div>` : ''}
  ${p.status ? `<div class="line"><p class="meta">Resident update · ${p.status}</p>${p.mine ? '<button class="quiet" data-do="status">Update status</button>' : ''}</div>` : ''}
+ ${p.status && !p.demo && p.status !== 'Resolved' ? `<div class="confirmations"><span>${icon('users')}${p.confirmations ?? 0} ${ml ? 'സ്ഥിരീകരണങ്ങൾ' : 'resident confirmations'}</span>${p.mine ? '' : `<button class="quiet ${marked('confirmIssue')}" data-do="confirmIssue" aria-pressed="${!!marked('confirmIssue')}">${marked('confirmIssue') ? (ml ? 'പിൻവലിക്കുക' : 'Withdraw confirmation') : ml ? 'ഞാനും കണ്ടു' : 'I saw this too'}</button>`}</div>` : ''}
+ ${p.status && p.history?.at(-1)?.note ? `<p class="latest"><b>${ml ? 'പുതിയ വിവരം' : 'Latest update'}</b> · ${esc(p.history.at(-1).note)}</p>` : ''}
  ${p.history?.length ? `<details><summary>Issue history</summary><ol><li>Reported · ${time(p.created)}</li>${p.history.map((h) => '<li>' + esc(h.status) + ' · ' + time(h.created) + '<br>' + esc(h.note) + '</li>').join('')}</ol></details>` : ''}
  <div class="actions">
  <button data-do="like" class="${marked('like')}" aria-label="Like" aria-pressed="${!!marked('like')}">${icon('heart')}${p.likes}</button>
@@ -405,7 +410,9 @@ async function act(b) {
       'Resident update',
       `<form data-form="status" data-id="${p.id}"><select name="body" aria-label="Issue status">${['Reported', 'In progress', 'Resolved'].map((s) => '<option ' + (s === p.status ? 'selected' : '') + '>' + s + '</option>').join('')}</select><label>What changed? (optional)<textarea name="note" maxlength="300"></textarea></label><button class="primary">Update status</button></form>`,
     )
-  if (['delete', 'like', 'save', 'hide', 'dismiss'].includes(a)) {
+  if (
+    ['delete', 'like', 'save', 'hide', 'dismiss', 'confirmIssue'].includes(a)
+  ) {
     await api('posts/' + p.id, { action: a })
     modal.close()
     await refresh()

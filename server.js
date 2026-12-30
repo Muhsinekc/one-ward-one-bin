@@ -209,6 +209,11 @@ app.get('/api/feed', (req, res) => {
       p.flags = all('SELECT reason FROM flags WHERE pid=?', p.id).map(
         (f) => f.reason,
       )
+    if (p.status)
+      p.confirmations = get(
+        "SELECT count(*) n FROM marks WHERE pid=? AND action='confirmIssue'",
+        p.id,
+      ).n
     p.likes += get(
       "SELECT count(*) n FROM marks WHERE pid=? AND action='like'",
       p.id,
@@ -327,7 +332,15 @@ app.post('/api/posts/:pid', (req, res) => {
   } else if (action === 'dismiss') {
     check(req.user.moderator, 'Moderator access required.', 403)
     run('DELETE FROM flags WHERE pid=?', p.id)
-  } else if (['like', 'save', 'hide'].includes(action)) {
+  } else if (['like', 'save', 'hide', 'confirmIssue'].includes(action)) {
+    if (action === 'confirmIssue') {
+      check(
+        p.kind === 'Issue' && p.uid !== uid && p.uid !== null,
+        'Only other residents can confirm a real issue.',
+        403,
+      )
+      check(p.status !== 'Resolved', 'This issue is already resolved.')
+    }
     if (
       !run(
         'DELETE FROM marks WHERE pid=? AND uid=? AND action=?',
@@ -358,6 +371,8 @@ app.post('/api/posts/:pid', (req, res) => {
       const note = req.body.note ? field(req.body.note, 300) : ''
       run('INSERT INTO updates VALUES(?,?,?,?)', p.id, body, Date.now(), note)
       run('UPDATE posts SET status=? WHERE id=?', body, p.id)
+      if (body === 'Resolved')
+        run("DELETE FROM marks WHERE pid=? AND action='confirmIssue'", p.id)
     }
   }
   res.json({})

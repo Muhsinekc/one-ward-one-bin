@@ -76,6 +76,19 @@ test('Local service', async (t) => {
   const p = (await feed(a)).posts[0]
   const route = 'posts/' + p.id
   await t.test(
+    'independent resident confirmations are reversible and private',
+    async () => {
+      const confirm = { action: 'confirmIssue' }
+      assert.equal((await post(route, confirm, a)).status, 403)
+      assert.equal((await post(route, confirm, b)).status, 200)
+      assert.equal((await feed('')).posts[0].confirmations, 1)
+      assert.deepEqual((await feed(a)).posts[0].marks, [])
+      await post(route, confirm, b)
+      assert.equal((await feed(b)).posts[0].confirmations, 0)
+      await post(route, confirm, b)
+    },
+  )
+  await t.test(
     'only author can change an issue or remove its media',
     async () => {
       assert.equal(p.status, 'Reported')
@@ -91,6 +104,11 @@ test('Local service', async (t) => {
       assert.equal((await post(route, update, b)).status, 403)
       assert.equal((await post(route, update, a)).status, 200)
       assert.equal((await feed(b)).posts[0].status, 'Resolved')
+      assert.equal((await feed(b)).posts[0].confirmations, 0)
+      assert.equal(
+        (await post(route, { action: 'confirmIssue' }, b)).status,
+        400,
+      )
       assert.equal(
         (await feed(b)).posts[0].history[0].note,
         'New lid installed',
