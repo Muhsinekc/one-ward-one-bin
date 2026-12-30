@@ -124,3 +124,11 @@ Sign in with another test account and choose **I saw this too** on an open resid
 The header language switch translates the main navigation and selected controls between English and Malayalam. Some guidance, errors and status text remain in English. Posts and comments remain in their original language.
 
 Residents can change their display name and default ward. A report keeps its original location. Updates to issue status can include a short note in the visible issue history.
+
+## Free public site
+
+[Open One Ward One Bin](https://muhsinekc.github.io/one-ward-one-bin/) or [share a meeting pin](https://muhsinekc.github.io/one-ward-one-bin/map.html). GitHub Pages publishes only docs/ from main. Run `npm ci` and `node build-pages.js` after editing the public sources and commit the generated docs alongside the changes. Never copy local data into docs.
+
+The public site uses Supabase email links with PKCE. Allow https://muhsinekc.github.io/one-ward-one-bin/ in Auth redirect settings. The default email service is limited to project team addresses. Wider access requires a configured mail service. The public map and demo require no account.
+
+Search and tiles use OpenStreetMap community services for light interactive use. Search only on explicit submission. Follow the [tile policy](https://operations.osmfoundation.org/policies/tiles/) and [search policy](https://operations.osmfoundation.org/policies/nominatim/). Switch providers before expanding traffic. Pins are URL fragments, independent of report records.

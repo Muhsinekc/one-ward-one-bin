@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Explore India · One Ward One Bin</title>
+    <link rel="stylesheet" href="leaflet/leaflet.css" />
+    <link rel="stylesheet" href="map.css" />
+    <script defer src="leaflet/leaflet.js"></script>
+    <script defer src="map.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="./"><img width="36" src="icon.svg" alt="" />One Ward One Bin</a
+      ><a href="network.html">Ward network →</a>
+    </header>
+    <main>
+      <section>
+        <small>INDIA &nbsp; / &nbsp; COMMUNITY MAP</small>
+        <h1>
+          Where shall we<br />
+          <em>meet?</em>
+        </h1>
+        <p>
+          Pick a public landmark for your next cleanup. Keep home addresses
+          private.
+        </p>
+        <form>
+          <label for="q">Locality, city or PIN code</label>
+          <div>
+            <input
+              id="q"
+              required
+              maxlength="100"
+              minlength="3"
+              placeholder="e.g. Indiranagar, Bengaluru"
+            /><button>Search</button>
+          </div>
+        </form>
+        <div class="row">
+          <button id="gps">◎ Find me</button
+          ><button id="india">All India</button>
+        </div>
+        <p id="status" role="status">Tap the map to drop a meeting pin.</p>
+        <div id="results"></div>
+        <div id="tools" hidden>
+          <strong id="coords"></strong>
+          <p>
+            <button id="share">Share meeting pin ↗</button>
+            <a id="route" rel="noreferrer" target="_blank">Directions</a>
+          </p>
+          <input id="link" readonly hidden aria-label="Pin link" />
+        </div>
+        <details>
+          <summary>Plan a 20-minute cleanup</summary>
+          <p>
+            <label><input type="checkbox" /> Pick a public meeting spot</label
+            ><label
+              ><input type="checkbox" /> Arrange gloves and separate bags</label
+            ><label
+              ><input type="checkbox" /> Confirm a collection point with
+              staff</label
+            >
+          </p>
+          <progress max="3" value="0"></progress> <span id="count">0/3</span>
+        </details>
+        <p class="note">
+          Search sends your query to OpenStreetMap. Map tiles reflect the area
+          you view. We don’t save your GPS position. A shared link includes the
+          selected pin. Map labels are illustrative and do not verify ward
+          boundaries.
+        </p>
+      </section>
+      <div id="map" aria-label="Interactive India map"></div>
+    </main>
+  </body>
+</html>

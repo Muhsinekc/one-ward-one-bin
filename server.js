@@ -143,6 +143,15 @@ app.get('/network.html', (req, res) => {
   res.set('Referrer-Policy', 'no-referrer')
   res.sendFile(path.resolve('public/network.html'))
 })
+app.use('/leaflet', express.static('node_modules/leaflet/dist'))
+app.get('/map.html', (req, res) => {
+  res.set(
+    'Content-Security-Policy',
+    "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  )
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.sendFile(path.resolve('public/map.html'))
+})
 app.use(express.static('public'))
 app.get('/icons.js', (req, res) =>
   res.sendFile(path.resolve('node_modules/lucide/dist/umd/lucide.min.js')),

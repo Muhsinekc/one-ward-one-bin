@@ -31,7 +31,8 @@ let uid,
   messageTimer,
   loadId = 0,
   demo = false
-const base = location.origin + '/network.html'
+const hosted = document.body.hasAttribute('data-hosted')
+const base = new URL(hosted ? './' : 'network.html', location.href).href
 function toast(s) {
   const box = $('#toast')
   box.textContent = s
@@ -56,6 +57,14 @@ function login(mode = 'signin') {
   uid = null
   tab = 'Feed'
   $('#out').hidden = true
+  if (hosted) {
+    root.innerHTML = `<div class="entry"><div class="story"><div><span class="over">ONE WARD ONE BIN · INDIA</span><h1>One country.<br><em>Ward by ward.</em></h1><p>Find your neighbourhood, plan a cleanup and follow waste from pickup to verification.</p><a href="map.html"><strong>Explore the India map →</strong></a></div>${street}</div>
+ <div class="sheet"><span class="over">COMMUNITY PILOT</span><h2>Explore your ward</h2>
+ <p>${action('tour', 'Preview the dashboard', 'quiet')}</p><small>Try sample reports and collection routes without signing in.</small><hr>
+ <h3>Sign in by email</h3><p class="muted">Email delivery is currently limited to the project team. Open your link in this browser.</p>
+ <form data-op="magic">${field('Email', 'email', '', 'type="email" autocomplete="email"')}${send('Send sign-in link')}</form><p id="authError" role="status"></p></div></div>`
+    return
+  }
   const signup = mode === 'signup',
     reset = mode === 'reset'
   root.innerHTML = `<div class="entry"><div class="story"><div><span class="over">ONE WARD ONE BIN &nbsp; / &nbsp; INDIA</span><h1>One country.<br><em>Ward by ward.</em></h1><p>Connect with neighbours, report waste and follow a collection from assignment to verification.</p></div>${street}</div>
@@ -453,6 +462,16 @@ async function click(b) {
 async function submit(f) {
   const op = f.dataset.op
   const d = Object.fromEntries(new FormData(f))
+  if (op === 'magic') {
+    const { error } = await client.auth.signInWithOtp({
+      email: d.email.trim(),
+      options: { emailRedirectTo: base },
+    })
+    if (error) throw error
+    $('#authError').textContent =
+      'If eligible, check your inbox. Open the link in this browser.'
+    return
+  }
   if (['signin', 'signup', 'reset', 'recover'].includes(op)) {
     const result =
       op === 'signin'
@@ -585,7 +604,7 @@ async function init() {
   if (!session) return login()
   uid = session.user.id
   $('#out').hidden = false
-  if (new URLSearchParams(location.search).get('recover'))
+  if (!hosted && new URLSearchParams(location.search).get('recover'))
     return form(
       'New password',
       'recover',

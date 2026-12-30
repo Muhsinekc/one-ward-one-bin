@@ -1,0 +1,156 @@
+@font-face {
+  font-family: Manrope;
+  src: url(font.woff2);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f7f7ed;
+  color: #103c32;
+  font:
+    16px Manrope,
+    sans-serif;
+}
+header,
+header a,
+form div,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  justify-content: space-between;
+  padding: 16px 4%;
+  background: #123f35;
+}
+header a {
+  color: white;
+  text-decoration: none;
+  font-weight: 800;
+}
+a {
+  color: #136751;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(340px, 32%) 1fr;
+}
+section {
+  padding: 36px 8%;
+}
+small,
+label,
+summary {
+  font-weight: 800;
+}
+small,
+em {
+  color: #13745a;
+}
+h1 {
+  font-size: clamp(36px, 3.5vw, 64px);
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  margin: 20px 0;
+}
+p {
+  line-height: 1.55;
+}
+button,
+input {
+  font: inherit;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid #bfd2c6;
+  min-width: 0;
+}
+input:not([type='checkbox']) {
+  width: 100%;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  background: #164b3e;
+  font-weight: bold;
+  color: white;
+}
+button:hover {
+  background: #236753;
+  color: white;
+}
+label {
+  display: block;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.row {
+  margin-top: 10px;
+}
+.row button,
+#results button {
+  background: #dff1bb;
+  color: #173d33;
+}
+#results button {
+  text-align: left;
+  margin-bottom: 6px;
+  width: 100%;
+}
+#map {
+  height: calc(100dvh - 68px);
+  position: sticky;
+  top: 0;
+  background: #aad3df;
+}
+details,
+#tools {
+  padding: 16px;
+  border-radius: 18px;
+  background: white;
+  margin: 14px 0;
+}
+.note {
+  font-size: 12px;
+}
+.leaflet-container {
+  font-family: inherit;
+}
+@media (max-width: 760px) {
+  header {
+    font-size: 13px;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  section {
+    display: contents;
+  }
+  main > *:not(#map),
+  section > * {
+    margin: 7px 16px;
+  }
+  section > small {
+    margin-top: 18px;
+  }
+  h1 {
+    font-size: 32px;
+  }
+  h1 br {
+    display: none;
+  }
+  #map {
+    height: 49dvh;
+    position: relative;
+    margin-top: 8px;
+  }
+  details,
+  .note {
+    order: 2;
+  }
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ogwlouufkyoabdnuccmv.supabase.co; img-src 'self' data: blob: https://ogwlouufkyoabdnuccmv.supabase.co; media-src 'self' blob: https://ogwlouufkyoabdnuccmv.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ward network · One Ward One Bin</title>
+    <link rel="icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./journey.css" />
+    <link rel="stylesheet" href="./network.css" />
+    <script defer src="./supabase.js"></script>
+    <script type="module" src="./network.js"></script>
+  </head>
+  <body data-hosted>
+    <header>
+      <div class="netBar">
+        <a href="./"><img width="35" src="./icon.svg" alt="" />One Ward One Bin</a
+        ><span>INDIA</span><button id="out" hidden>Sign out</button>
+      </div>
+    </header>
+    <div class="modeBar">
+      <a href="map.html">Explore India ↗</a><a href="?preview=1">Dashboard preview</a
+      ><span aria-current="page">Shared ward network</span>
+    </div>
+    <div class="wrap" id="workspace"><p>Opening the ward network…</p></div>
+    <dialog id="editor"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

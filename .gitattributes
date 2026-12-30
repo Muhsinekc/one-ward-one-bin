@@ -1,1 +1,4 @@
 .devcontainer/*.sh text eol=lf
+docs/supabase.js -whitespace linguist-vendored
+docs/manrope-LICENSE.txt -whitespace
+docs/leaflet/** linguist-vendored
