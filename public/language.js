@@ -1,5 +1,17 @@
 // Translate fixed navigation labels only. Keep resident content and locality names intact.
 const labels = {
+  'Load more': 'കൂടുതൽ കാണുക',
+  Explore: 'കണ്ടെത്തുക',
+  Personal: 'വ്യക്തിഗതം',
+  Preferences: 'ക്രമീകരണങ്ങൾ',
+  'Show sample posts': 'മാതൃകാ പോസ്റ്റുകൾ കാണിക്കുക',
+  'Autoplay muted videos': 'ശബ്ദമില്ലാതെ വീഡിയോ സ്വയം പ്ലേ ചെയ്യുക',
+  'Save preferences': 'ക്രമീകരണങ്ങൾ സൂക്ഷിക്കുക',
+  'Edit post': 'പോസ്റ്റ് തിരുത്തുക',
+  'Change password': 'പാസ്‌വേഡ് മാറ്റുക',
+  'Current password': 'നിലവിലെ പാസ്‌വേഡ്',
+  'New password': 'പുതിയ പാസ്‌വേഡ്',
+  'Sign out other sessions': 'മറ്റു സെഷനുകളിൽ നിന്ന് ലോഗൗട്ട് ചെയ്യുക',
   'Kerala map': 'കേരള ഭൂപടം',
   'Before & after': 'മുമ്പും ശേഷവും',
   Following: 'പിന്തുടരുന്നവർ',
@@ -89,7 +101,7 @@ function localize() {
     : 'Search posts, people or places'
   if (!ml) return
   const selectors =
-    'nav button, .heading button, #title, #tabs button, #account button:not([data-do=profile]), aside h2, aside h3, aside p, aside small, aside button, .eyebrow, #stats .line, .badge, .actions button, .actions .word, .comments button, summary, [data-do=status], .empty h2, .empty button, dialog label, dialog button, dialog option'
+    '.loadMore, .navGroup > b, nav button, .heading button, #title, #tabs button, #account button:not([data-do=profile]), aside h2, aside h3, aside p, aside small, aside button, .eyebrow, #stats .line, .badge, .actions button, .actions .word, .comments button, summary, [data-do=status], .empty h2, .empty button, dialog label, dialog button, dialog option'
   for (const el of document.querySelectorAll(selectors)) {
     for (const node of el.childNodes) {
       if (node.nodeType !== Node.TEXT_NODE) continue

@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "backup": "node snapshot.js backup",
+    "restore": "node snapshot.js restore",
     "start": "node server.js",
     "test": "node --test test.js restart.test.js"
   },

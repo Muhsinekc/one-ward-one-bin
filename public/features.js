@@ -36,7 +36,7 @@ document.addEventListener('keydown', (e) => {
   }
 })
 let watcher
-export function watchVideo(enabled) {
+export function watchVideo(enabled, autoplay = true) {
   watcher?.disconnect()
   const feed = document.querySelector('#feed')
   feed.classList.toggle('reels', enabled)
@@ -48,7 +48,8 @@ export function watchVideo(enabled) {
           target.pause()
           continue
         }
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) continue
+        if (!autoplay || matchMedia('(prefers-reduced-motion: reduce)').matches)
+          continue
         target.muted = true
         target.play().catch(() => {})
       }

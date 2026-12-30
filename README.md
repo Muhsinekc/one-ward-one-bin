@@ -31,6 +31,22 @@ Visit http://127.0.0.1:4317 and choose **Join community**. Use a test email and 
 - Choose **Report an issue**. Only the author can mark it in progress, resolved or reported again. These updates are self-reported. No reports are forwarded to government services.
 - Sample names, activity and counts are fictional. The sample cleanup photograph was generated with AI.
 
+## Local controls and recovery
+
+Open **Preferences** in the navigation to hide sample posts or turn off automatic video playback for this browser. Use **My profile** to change your password or sign out other sessions. A password change requires the old password and signs out other sessions. Choose **Edit post** from your own post's menu to correct its message. Editing a report clears existing confirmations. Conflicting edits are rejected.
+
+Run `npm run backup` from the project directory. It creates a new timestamped folder under `backups/` with a consistent local SQLite snapshot, referenced media and checksums. Active sessions are excluded. The database still contains private information. Keep backups private and outside the public folder. A backup can temporarily delay writes.
+
+To restore into a **new** directory on Windows, replace TIMESTAMP with the snapshot folder name. Stop the original server before switching databases.
+
+```powershell
+npm run restore -- "backups/TIMESTAMP" "restored-data"
+$env:DATA_DIR = (Resolve-Path "restored-data").Path
+npm start
+```
+
+Only use a restore that finished successfully. To switch back, stop the server and reopen the original launcher from a fresh terminal. This process does not overwrite the original data.
+
 ## Pilot boundaries
 
 The Node server binds to loopback only. Links work on the same local server. The SQLite database, sessions and original uploads live in the ignored `data/` directory. Set `DATA_DIR` to choose another directory and `PORT` to change the listening port. Source publication does not publish local accounts or media.

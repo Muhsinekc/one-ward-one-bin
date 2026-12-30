@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT,recipie
 CREATE INDEX IF NOT EXISTS inbox ON activity(recipient,id);
 CREATE TABLE IF NOT EXISTS locations(pid INTEGER PRIMARY KEY,district TEXT);
 CREATE TABLE IF NOT EXISTS comparisons(pid INTEGER PRIMARY KEY,photo TEXT UNIQUE,created INTEGER);
+CREATE TABLE IF NOT EXISTS edits(pid INTEGER PRIMARY KEY,edited INTEGER);
+CREATE TABLE IF NOT EXISTS garbage(file TEXT PRIMARY KEY);
+CREATE INDEX IF NOT EXISTS post_order ON posts(created DESC,id DESC);
+CREATE INDEX IF NOT EXISTS comments_by_post ON comments(pid);
+CREATE INDEX IF NOT EXISTS followers ON follows(target);
+CREATE INDEX IF NOT EXISTS watches ON updates(pid);
+CREATE INDEX IF NOT EXISTS account_sessions ON sessions(uid);
 CREATE TABLE IF NOT EXISTS marks(pid INTEGER,uid INTEGER,action TEXT,PRIMARY KEY(pid,uid,action));
 `)
 if (
@@ -85,7 +92,7 @@ if (
       likes,
     )
 }
-db.exec('PRAGMA user_version=1')
+db.exec('PRAGMA busy_timeout=5000; PRAGMA user_version=2')
 const { CODESPACE_NAME, GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN } = process.env
 const previewHost =
   process.env.CODESPACES === 'true' && CODESPACE_NAME
@@ -151,6 +158,14 @@ function field(s, max) {
   check(typeof s === 'string' && s.trim().length > 0 && s.trim().length <= max)
   return s.trim()
 }
+const attempts = new Map()
+function throttle(key) {
+  const now = Date.now()
+  for (const [k, v] of attempts) if (v.until <= now) attempts.delete(k)
+  const window = attempts.get(key) || { count: 0, until: now + 60000 }
+  attempts.set(key, window)
+  check(++window.count <= 12, 'Too many attempts. Please wait a minute.', 429)
+}
 app.post('/api/auth', async (req, res) => {
   const { name, ward, password, register } = req.body
   const email = field(req.body.email, 180).toLowerCase()
@@ -161,6 +176,7 @@ app.post('/api/auth', async (req, res) => {
       password.length <= 128,
     'Use a valid email and an 8–128 character password.',
   )
+  throttle(email)
   let u = get('SELECT * FROM users WHERE email=?', email)
   if (register) check(!u, 'Email already registered. Sign in instead.')
   const salt = u?.salt || id(),
@@ -180,7 +196,13 @@ app.post('/api/auth', async (req, res) => {
     )
     u = get('SELECT id FROM users WHERE email=?', email)
   } else
-    check(u && timingSafeEqual(key, u.key), 'Incorrect email or password.', 401)
+    check(
+      u &&
+        timingSafeEqual(key, u.key) &&
+        get('SELECT id FROM users WHERE id=? AND salt=?', u.id, u.salt),
+      'Incorrect email or password.',
+      401,
+    )
   const token = id()
   run('DELETE FROM sessions WHERE expiry<? OR token=?', Date.now(), req.token)
   run('INSERT INTO sessions VALUES(?,?,?)', token, u.id, Date.now() + 604800000)
@@ -197,53 +219,51 @@ app.post('/api/auth', async (req, res) => {
 })
 app.get('/api/feed', (req, res) => {
   const uid = req.user?.id || 0
+
   const posts = all(
-    `SELECT id,uid AS author,name,ward,kind,body,media,status,created,likes,uid IS NULL demo,uid IS ? mine FROM posts ORDER BY created DESC,id DESC`,
+    `SELECT p.id,p.uid author,p.name,p.ward,p.kind,p.body,p.media,p.status,p.created,
+  p.likes+coalesce(m.likes,0) likes,p.uid IS NULL demo,p.uid IS ? mine, f.uid IS NOT NULL following,
+  d.category,d.description,coalesce(l.district,'') district,e.edited,
+  c.photo,c.created photoTime,coalesce(m.confirmations,0) confirmations
+  FROM posts p LEFT JOIN details d ON d.pid=p.id LEFT JOIN locations l ON l.pid=p.id
+  LEFT JOIN comparisons c ON c.pid=p.id LEFT JOIN edits e ON e.pid=p.id
+  LEFT JOIN follows f ON f.uid=? AND f.target=p.uid
+  LEFT JOIN (SELECT pid,sum(action='like') likes,sum(action='confirmIssue') confirmations FROM marks
+    WHERE action IN ('like','confirmIssue') GROUP BY pid) m ON m.pid=p.id
+  ORDER BY p.created DESC,p.id DESC`,
+    uid,
     uid,
   )
+  const byId = new Map()
   for (const p of posts) {
-    Object.assign(
-      p,
-      get('SELECT category,description FROM details WHERE pid=?', p.id),
-    )
-    if (p.kind === 'Issue')
-      p.history = all(
-        'SELECT status,created,note FROM updates WHERE pid=? ORDER BY rowid',
-        p.id,
-      )
-    if (req.user?.moderator)
-      p.flags = all('SELECT reason FROM flags WHERE pid=?', p.id).map(
-        (f) => f.reason,
-      )
-    if (p.status)
-      p.confirmations = get(
-        "SELECT count(*) n FROM marks WHERE pid=? AND action='confirmIssue'",
-        p.id,
-      ).n
-    p.district =
-      get('SELECT district FROM locations WHERE pid=?', p.id)?.district || ''
-    p.after =
-      get('SELECT photo,created FROM comparisons WHERE pid=?', p.id) || null
-    p.following = !!get(
-      'SELECT 1 FROM follows WHERE uid=? AND target=?',
-      uid,
-      p.author,
-    )
-    p.likes += get(
-      "SELECT count(*) n FROM marks WHERE pid=? AND action='like'",
-      p.id,
-    ).n
-    p.marks = all(
-      'SELECT action FROM marks WHERE pid=? AND uid=?',
-      p.id,
-      uid,
-    ).map((m) => m.action)
-    p.comments = all(
-      'SELECT comments.id,users.name,body,uid IS ? mine FROM comments JOIN users ON users.id=uid WHERE pid=? ORDER BY comments.id',
-      uid,
-      p.id,
-    )
+    p.following = !!p.following
+    p.after = p.photo ? { photo: p.photo, created: p.photoTime } : null
+    delete p.photo
+    delete p.photoTime
+    p.comments = []
+    p.marks = []
+    if (p.status) p.history = []
+    if (req.user?.moderator) p.flags = []
+    byId.set(p.id, p)
   }
+  for (const { pid, ...comment } of all(
+    'SELECT c.pid,c.id,u.name,c.body,c.uid IS ? mine FROM comments c JOIN users u ON u.id=c.uid ORDER BY c.id',
+    uid,
+  ))
+    byId.get(pid)?.comments.push(comment)
+  for (const { pid, ...update } of all(
+    'SELECT pid,status,created,note FROM updates ORDER BY rowid',
+  ))
+    byId.get(pid)?.history?.push(update)
+  if (uid)
+    for (const { pid, action } of all(
+      'SELECT pid,action FROM marks WHERE uid=?',
+      uid,
+    ))
+      byId.get(pid)?.marks.push(action)
+  if (req.user?.moderator)
+    for (const { pid, reason } of all('SELECT pid,reason FROM flags'))
+      byId.get(pid)?.flags.push(reason)
   const alerts = uid
     ? all(
         'SELECT a.id,a.pid,a.event,a.created,a.seen,u.name FROM activity a JOIN users u ON u.id=a.actor WHERE a.recipient=? ORDER BY a.id DESC LIMIT 50',
@@ -284,6 +304,82 @@ function notify(recipient, actor, pid, event) {
       Date.now(),
     )
 }
+// Keep related writes atomic. Queue media removal until the commit is durable.
+function cleanMedia() {
+  for (const { file } of all('SELECT file FROM garbage')) {
+    try {
+      unlinkSync(path.join(dir, path.basename(file)))
+    } catch (err) {
+      if (err.code !== 'ENOENT') continue
+    }
+    run('DELETE FROM garbage WHERE file=?', file)
+  }
+}
+cleanMedia()
+function write(handler) {
+  return (req, res) => {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      handler(req)
+      db.exec('COMMIT')
+    } catch (err) {
+      db.exec('ROLLBACK')
+      if (req.newFile)
+        try {
+          unlinkSync(req.newFile)
+        } catch {}
+      throw err
+    }
+    cleanMedia()
+    res.json({})
+  }
+}
+app.post('/api/password', async (req, res) => {
+  const u = get('SELECT * FROM users WHERE id=?', req.user.id)
+  throttle(u.email)
+  const { current, password } = req.body
+  check(
+    typeof current === 'string' &&
+      current.length <= 128 &&
+      typeof password === 'string' &&
+      password.length >= 8 &&
+      password.length <= 128 &&
+      current !== password,
+    'Choose a different password with 8–128 characters.',
+  )
+  check(
+    timingSafeEqual(u.key, await hash(current, u.salt, 64)),
+    'Incorrect current password.',
+    403,
+  )
+  const salt = id(),
+    key = await hash(password, salt, 64)
+  write(() => {
+    check(
+      get('SELECT uid FROM sessions WHERE token=? AND uid=?', req.token, u.id),
+      'Please sign in again.',
+      401,
+    )
+    check(
+      run(
+        'UPDATE users SET salt=?,key=? WHERE id=? AND salt=?',
+        salt,
+        key,
+        u.id,
+        u.salt,
+      ).changes,
+      'Sign in again.',
+      401,
+    )
+    run('DELETE FROM sessions WHERE uid=? AND token<>?', u.id, req.token)
+  })(req, res)
+})
+app.post(
+  '/api/logout-others',
+  write((req) => {
+    run('DELETE FROM sessions WHERE uid=? AND token<>?', req.user.id, req.token)
+  }),
+)
 app.post('/api/read', (req, res) => {
   check(Number.isSafeInteger(req.body.through))
   run(
@@ -293,29 +389,33 @@ app.post('/api/read', (req, res) => {
   )
   res.json({})
 })
-app.post('/api/follow', (req, res) => {
-  const target = req.body.target,
-    uid = req.user.id
-  check(
-    Number.isSafeInteger(target) &&
-      target !== uid &&
-      get('SELECT id FROM users WHERE id=?', target),
-  )
-  if (req.body.follow === true) {
-    if (run('INSERT OR IGNORE INTO follows VALUES(?,?)', uid, target).changes)
-      notify(target, uid, null, 'follow')
-  } else if (req.body.follow === false)
-    run('DELETE FROM follows WHERE uid=? AND target=?', uid, target)
-  else check(false)
-  res.json({})
-})
-app.post('/api/profile', (req, res) => {
-  const name = field(req.body.name, 48),
-    ward = field(req.body.ward, 90)
-  run('UPDATE users SET name=?, ward=? WHERE id=?', name, ward, req.user.id)
-  run('UPDATE posts SET name=? WHERE uid=?', name, req.user.id)
-  res.json({})
-})
+app.post(
+  '/api/follow',
+  write((req) => {
+    const target = req.body.target,
+      uid = req.user.id
+    check(
+      Number.isSafeInteger(target) &&
+        target !== uid &&
+        get('SELECT id FROM users WHERE id=?', target),
+    )
+    if (req.body.follow === true) {
+      if (run('INSERT OR IGNORE INTO follows VALUES(?,?)', uid, target).changes)
+        notify(target, uid, null, 'follow')
+    } else if (req.body.follow === false)
+      run('DELETE FROM follows WHERE uid=? AND target=?', uid, target)
+    else check(false)
+  }),
+)
+app.post(
+  '/api/profile',
+  write((req) => {
+    const name = field(req.body.name, 48),
+      ward = field(req.body.ward, 90)
+    run('UPDATE users SET name=?, ward=? WHERE id=?', name, ward, req.user.id)
+    run('UPDATE posts SET name=? WHERE uid=?', name, req.user.id)
+  }),
+)
 app.post('/api/logout', (req, res) => {
   run('DELETE FROM sessions WHERE token=?', req.token)
   res.clearCookie('sid').json({})
@@ -323,193 +423,227 @@ app.post('/api/logout', (req, res) => {
 const upload = multer({
   limits: { fileSize: 30 * 1024 * 1024, files: 1, fields: 7, fieldSize: 8192 },
 })
-app.post('/api/posts', upload.single('media'), (req, res) => {
-  const { kind } = req.body,
-    ward = field(req.body.ward, 90),
-    body = field(req.body.body, 1500)
-  check(['Cleanup', 'Idea', 'Discussion', 'Issue'].includes(kind))
-  const category =
-    kind === 'Issue' ? field(req.body.category || 'Other', 60) : ''
-  const description = req.body.description
-    ? field(req.body.description, 180)
-    : ''
-  const district = req.body.district ? field(req.body.district, 32) : ''
-  check(
-    !district || districts.some(([name]) => name === district),
-    'Select a Kerala district.',
-  )
-  let media = null
-  if (req.file) {
-    const b = req.file.buffer
+app.post(
+  '/api/posts',
+  upload.single('media'),
+  write((req) => {
+    const { kind } = req.body,
+      ward = field(req.body.ward, 90),
+      body = field(req.body.body, 1500)
+    check(['Cleanup', 'Idea', 'Discussion', 'Issue'].includes(kind))
+    const category =
+      kind === 'Issue' ? field(req.body.category || 'Other', 60) : ''
+    const description = req.body.description
+      ? field(req.body.description, 180)
+      : ''
+    const district = req.body.district ? field(req.body.district, 32) : ''
+    check(
+      !district || districts.some(([name]) => name === district),
+      'Select a Kerala district.',
+    )
+    let media = null
+    if (req.file) {
+      const b = req.file.buffer
+      const ext =
+        b.subarray(0, 3).toString('hex') === 'ffd8ff'
+          ? 'jpg'
+          : b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+            ? 'png'
+            : b.subarray(4, 8).toString() === 'ftyp' &&
+                req.file.mimetype === 'video/mp4'
+              ? 'mp4'
+              : b.subarray(0, 4).toString('hex') === '1a45dfa3' &&
+                  req.file.mimetype === 'video/webm'
+                ? 'webm'
+                : null
+      check(ext, 'Choose a JPG, PNG, MP4 or WebM file.')
+      const file = id() + '.' + ext
+      writeFileSync(path.join(dir, file), b, { flag: 'wx' })
+      req.newFile = path.join(dir, file)
+      media = '/media/' + file
+    }
+    const inserted = run(
+      'INSERT INTO posts VALUES(NULL,?,?,?,?,?,?,?,?,0)',
+      req.user.id,
+      req.user.name,
+      ward,
+      kind,
+      body,
+      media,
+      kind === 'Issue' ? 'Reported' : '',
+      Date.now(),
+    )
+    run(
+      'INSERT INTO details VALUES(?,?,?)',
+      inserted.lastInsertRowid,
+      category,
+      description,
+    )
+    run('INSERT INTO locations VALUES(?,?)', inserted.lastInsertRowid, district)
+    for (const f of all('SELECT uid FROM follows WHERE target=?', req.user.id))
+      notify(f.uid, req.user.id, inserted.lastInsertRowid, 'post')
+  }),
+)
+app.post(
+  '/api/posts/:pid/after',
+  upload.single('after'),
+  write((req) => {
+    const p = get('SELECT * FROM posts WHERE id=?', req.params.pid)
+    check(
+      p &&
+        p.uid === req.user.id &&
+        p.kind === 'Issue' &&
+        /\.(jpg|png)$/.test(p.media),
+      'An original issue photo owned by you is required.',
+      403,
+    )
+    check(
+      !get('SELECT pid FROM comparisons WHERE pid=?', p.id),
+      'An after photo already exists.',
+    )
+    const b = req.file?.buffer
     const ext =
-      b.subarray(0, 3).toString('hex') === 'ffd8ff'
+      b?.subarray(0, 3).toString('hex') === 'ffd8ff'
         ? 'jpg'
-        : b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+        : b?.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
           ? 'png'
-          : b.subarray(4, 8).toString() === 'ftyp' &&
-              req.file.mimetype === 'video/mp4'
-            ? 'mp4'
-            : b.subarray(0, 4).toString('hex') === '1a45dfa3' &&
-                req.file.mimetype === 'video/webm'
-              ? 'webm'
-              : null
-    check(ext, 'Choose a JPG, PNG, MP4 or WebM file.')
+          : null
+    check(ext, 'Select a JPG or PNG photo.')
     const file = id() + '.' + ext
     writeFileSync(path.join(dir, file), b, { flag: 'wx' })
-    media = '/media/' + file
-  }
-  const inserted = run(
-    'INSERT INTO posts VALUES(NULL,?,?,?,?,?,?,?,?,0)',
-    req.user.id,
-    req.user.name,
-    ward,
-    kind,
-    body,
-    media,
-    kind === 'Issue' ? 'Reported' : '',
-    Date.now(),
-  )
-  run(
-    'INSERT INTO details VALUES(?,?,?)',
-    inserted.lastInsertRowid,
-    category,
-    description,
-  )
-  run('INSERT INTO locations VALUES(?,?)', inserted.lastInsertRowid, district)
-  for (const f of all('SELECT uid FROM follows WHERE target=?', req.user.id))
-    notify(f.uid, req.user.id, inserted.lastInsertRowid, 'post')
-  res.json({})
-})
-app.post('/api/posts/:pid/after', upload.single('after'), (req, res) => {
-  const p = get('SELECT * FROM posts WHERE id=?', req.params.pid)
-  check(
-    p &&
-      p.uid === req.user.id &&
-      p.kind === 'Issue' &&
-      /\.(jpg|png)$/.test(p.media),
-    'An original issue photo owned by you is required.',
-    403,
-  )
-  check(
-    !get('SELECT pid FROM comparisons WHERE pid=?', p.id),
-    'An after photo already exists.',
-  )
-  const b = req.file?.buffer
-  const ext =
-    b?.subarray(0, 3).toString('hex') === 'ffd8ff'
-      ? 'jpg'
-      : b?.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
-        ? 'png'
-        : null
-  check(ext, 'Select a JPG or PNG photo.')
-  const file = id() + '.' + ext
-  writeFileSync(path.join(dir, file), b, { flag: 'wx' })
-  run(
-    'INSERT INTO comparisons VALUES(?,?,?)',
-    p.id,
-    '/media/' + file,
-    Date.now(),
-  )
-  res.json({})
-})
-app.post('/api/posts/:pid', (req, res) => {
-  const { action, body } = req.body,
-    uid = req.user.id
-  const p = get('SELECT * FROM posts WHERE id=?', req.params.pid)
-  check(p, 'Post unavailable.', 404)
-  if (action === 'removeAfter') {
-    check(p.uid === uid, 'Only the author may remove this photo.', 403)
-    const item = get('SELECT photo FROM comparisons WHERE pid=?', p.id)
-    check(item)
-    run('DELETE FROM comparisons WHERE pid=?', p.id)
-    unlinkSync(path.join(dir, path.basename(item.photo)))
-  } else if (action === 'comment') {
-    field(body, 500)
-    notify(p.uid, uid, p.id, 'comment')
-    run('INSERT INTO comments VALUES(NULL,?,?,?)', p.id, uid, field(body, 500))
-  } else if (action === 'removeComment') {
-    const c = get(
-      'SELECT * FROM comments WHERE id=? AND pid=?',
-      req.body.commentId,
-      p.id,
-    )
-    check(
-      c && (c.uid === uid || req.user.moderator),
-      'You cannot remove this comment.',
-      403,
-    )
-    run('DELETE FROM comments WHERE id=?', c.id)
-  } else if (action === 'flag') {
+    req.newFile = path.join(dir, file)
     run(
-      'INSERT OR REPLACE INTO flags VALUES(?,?,?)',
+      'INSERT INTO comparisons VALUES(?,?,?)',
       p.id,
-      uid,
-      field(body, 300),
+      '/media/' + file,
+      Date.now(),
     )
-  } else if (action === 'dismiss') {
-    check(req.user.moderator, 'Moderator access required.', 403)
-    run('DELETE FROM flags WHERE pid=?', p.id)
-  } else if (['like', 'save', 'hide', 'confirmIssue'].includes(action)) {
-    if (action === 'confirmIssue') {
+  }),
+)
+app.post(
+  '/api/posts/:pid',
+  write((req) => {
+    const { action, body } = req.body,
+      uid = req.user.id
+    const p = get('SELECT * FROM posts WHERE id=?', req.params.pid)
+    check(p, 'Post unavailable.', 404)
+    if (action === 'edit') {
+      check(p.uid === uid, 'Only the author can edit this post.', 403)
+      const message = field(body, 1500)
+      check(message !== p.body, 'Change the message before saving.')
       check(
-        p.kind === 'Issue' && p.uid !== uid && p.uid !== null,
-        'Only other residents can confirm a real issue.',
-        403,
+        (get('SELECT edited FROM edits WHERE pid=?', p.id)?.edited || 0) ===
+          (req.body.version ?? 0),
+        'This post changed. Refresh before editing.',
+        409,
       )
-      check(p.status !== 'Resolved', 'This issue is already resolved.')
-    }
-    if (
-      !run(
-        'DELETE FROM marks WHERE pid=? AND uid=? AND action=?',
+      run('UPDATE posts SET body=? WHERE id=?', message, p.id)
+      run(
+        'INSERT OR REPLACE INTO edits VALUES(?,?)',
+        p.id,
+        Math.max(Date.now(), (req.body.version || 0) + 1),
+      )
+      if (p.kind === 'Issue')
+        run("DELETE FROM marks WHERE pid=? AND action='confirmIssue'", p.id)
+    } else if (action === 'removeAfter') {
+      check(p.uid === uid, 'Only the author may remove this photo.', 403)
+      const item = get('SELECT photo FROM comparisons WHERE pid=?', p.id)
+      check(item)
+      run('DELETE FROM comparisons WHERE pid=?', p.id)
+      run('INSERT OR IGNORE INTO garbage VALUES(?)', item.photo)
+    } else if (action === 'comment') {
+      field(body, 500)
+      notify(p.uid, uid, p.id, 'comment')
+      run(
+        'INSERT INTO comments VALUES(NULL,?,?,?)',
         p.id,
         uid,
-        action,
-      ).changes
-    )
-      run('INSERT INTO marks VALUES(?,?,?)', p.id, uid, action)
-  } else {
-    check(
-      p.uid === uid || (action === 'delete' && req.user.moderator),
-      'Only the author can change this post.',
-      403,
-    )
-    if (action === 'delete') {
-      const after = get('SELECT photo FROM comparisons WHERE pid=?', p.id)
-      if (after) unlinkSync(path.join(dir, path.basename(after.photo)))
-      for (const table of [
-        'activity',
-        'comparisons',
-        'locations',
-        'marks',
-        'comments',
-        'flags',
-        'details',
-        'updates',
-      ])
-        run('DELETE FROM ' + table + ' WHERE pid=?', p.id)
-      run('DELETE FROM posts WHERE id=?', p.id)
-      if (p.media?.startsWith('/media/'))
-        unlinkSync(path.join(dir, path.basename(p.media)))
+        field(body, 500),
+      )
+    } else if (action === 'removeComment') {
+      const c = get(
+        'SELECT * FROM comments WHERE id=? AND pid=?',
+        req.body.commentId,
+        p.id,
+      )
+      check(
+        c && (c.uid === uid || req.user.moderator),
+        'You cannot remove this comment.',
+        403,
+      )
+      run('DELETE FROM comments WHERE id=?', c.id)
+    } else if (action === 'flag') {
+      run(
+        'INSERT OR REPLACE INTO flags VALUES(?,?,?)',
+        p.id,
+        uid,
+        field(body, 300),
+      )
+    } else if (action === 'dismiss') {
+      check(req.user.moderator, 'Moderator access required.', 403)
+      run('DELETE FROM flags WHERE pid=?', p.id)
+    } else if (['like', 'save', 'hide', 'confirmIssue'].includes(action)) {
+      if (action === 'confirmIssue') {
+        check(
+          p.kind === 'Issue' && p.uid !== uid && p.uid !== null,
+          'Only other residents can confirm a real issue.',
+          403,
+        )
+        check(p.status !== 'Resolved', 'This issue is already resolved.')
+      }
+      if (
+        !run(
+          'DELETE FROM marks WHERE pid=? AND uid=? AND action=?',
+          p.id,
+          uid,
+          action,
+        ).changes
+      )
+        run('INSERT INTO marks VALUES(?,?,?)', p.id, uid, action)
     } else {
       check(
-        action === 'status' &&
-          p.kind === 'Issue' &&
-          ['Reported', 'In progress', 'Resolved'].includes(body),
+        p.uid === uid || (action === 'delete' && req.user.moderator),
+        'Only the author can change this post.',
+        403,
       )
-      const note = req.body.note ? field(req.body.note, 300) : ''
-      run('INSERT INTO updates VALUES(?,?,?,?)', p.id, body, Date.now(), note)
-      run('UPDATE posts SET status=? WHERE id=?', body, p.id)
-      for (const watcher of all(
-        "SELECT DISTINCT uid FROM marks WHERE pid=? AND action IN ('confirmIssue','save')",
-        p.id,
-      ))
-        notify(watcher.uid, uid, p.id, 'status')
-      if (body === 'Resolved')
-        run("DELETE FROM marks WHERE pid=? AND action='confirmIssue'", p.id)
+      if (action === 'delete') {
+        const after = get('SELECT photo FROM comparisons WHERE pid=?', p.id)
+        if (after) run('INSERT OR IGNORE INTO garbage VALUES(?)', after.photo)
+        for (const table of [
+          'edits',
+          'activity',
+          'comparisons',
+          'locations',
+          'marks',
+          'comments',
+          'flags',
+          'details',
+          'updates',
+        ])
+          run('DELETE FROM ' + table + ' WHERE pid=?', p.id)
+        run('DELETE FROM posts WHERE id=?', p.id)
+        if (p.media?.startsWith('/media/'))
+          run('INSERT OR IGNORE INTO garbage VALUES(?)', p.media)
+      } else {
+        check(
+          action === 'status' &&
+            p.kind === 'Issue' &&
+            ['Reported', 'In progress', 'Resolved'].includes(body),
+        )
+        const note = req.body.note ? field(req.body.note, 300) : ''
+        run('INSERT INTO updates VALUES(?,?,?,?)', p.id, body, Date.now(), note)
+        run('UPDATE posts SET status=? WHERE id=?', body, p.id)
+        for (const watcher of all(
+          "SELECT DISTINCT uid FROM marks WHERE pid=? AND action IN ('confirmIssue','save')",
+          p.id,
+        ))
+          notify(watcher.uid, uid, p.id, 'status')
+        if (body === 'Resolved')
+          run("DELETE FROM marks WHERE pid=? AND action='confirmIssue'", p.id)
+      }
     }
-  }
-  res.json({})
-})
+  }),
+)
 app.use((err, req, res, next) =>
   res.status(err.status || 400).json({
     error: err.explained

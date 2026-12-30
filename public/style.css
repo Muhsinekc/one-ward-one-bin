@@ -1085,3 +1085,93 @@ nav button {
     overflow-y: auto;
   }
 }
+.phoneNav {
+  display: contents;
+}
+.navGroup > b {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 4px 12px 8px;
+}
+.navGroup + .navGroup,
+.toolsGroup {
+  border-top: 1px solid var(--border);
+  margin-top: 13px;
+  padding-top: 13px;
+}
+.desktopNav button,
+.menuGrid button,
+dialog .toolsGroup button {
+  font-size: 14px;
+  min-height: 40px;
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 9px 12px;
+}
+.menuGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 10px;
+}
+.menuGrid .navGroup + .navGroup {
+  border: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.menuGrid button.chosen {
+  background: var(--mint);
+  color: var(--green);
+}
+.toolsGroup [data-do='report'] {
+  color: var(--green);
+}
+.options [data-do='confirm'] {
+  color: #a03520;
+  background: #fff2ee;
+}
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  border-bottom: 1px solid var(--border);
+}
+.switchRow input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+}
+@media (max-width: 720px) {
+  .phoneNav button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .phoneNav .moreNav {
+    position: relative;
+  }
+  .phoneNav .unread {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 10px;
+  }
+}
+@media (max-width: 350px) {
+  html[lang='ml'] .phoneNav button:nth-child(4) {
+    display: none;
+  }
+}
+.loadMore {
+  display: flex;
+  margin: 14px auto 30px;
+}
+@media(max-width:720px){
+  #nav .desktopNav{display:none}
+  #nav .phoneNav button{padding-inline:1px;max-width:100%;justify-self:stretch}
+}
+@media(min-width:721px){#nav .phoneNav{display:none}}

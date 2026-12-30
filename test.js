@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
@@ -194,6 +196,71 @@ test('Local service', async (t) => {
           .status,
         403,
       )
+    },
+  )
+  await t.test(
+    'snapshot restores media and posts without sessions or overwriting',
+    () => {
+      const backup = join(process.env.DATA_DIR, 'snapshot'),
+        restored = join(process.env.DATA_DIR, 'recovered')
+      const snap = (...args) =>
+        execFileSync(process.execPath, ['snapshot.js', ...args], {
+          stdio: 'pipe',
+        })
+      snap('backup', backup)
+      snap('restore', backup, restored)
+      assert.throws(() => snap('restore', backup, restored))
+      const copy = new DatabaseSync(join(restored, 'community.sqlite'), {
+        readOnly: true,
+      })
+      assert.equal(copy.prepare('SELECT count(*) n FROM sessions').get().n, 0)
+      assert.equal(
+        copy.prepare('SELECT body FROM posts WHERE id=?').get(p.id).body,
+        'Broken bin',
+      )
+      assert.deepEqual(
+        readFileSync(join(restored, p.media.slice(7))),
+        readFileSync('public/cleanup.png'),
+      )
+      copy.close()
+    },
+  )
+  await t.test('editing is author-only and stale saves conflict', async () => {
+    const edit = { action: 'edit', body: 'Corrected post', version: 0 }
+    assert.equal((await post(route, edit, b)).status, 403)
+    assert.equal((await post(route, edit, a)).status, 200)
+    assert.equal(
+      (await post(route, { ...edit, body: 'Stale edit' }, a)).status,
+      409,
+    )
+    assert.equal((await feed(b)).posts[0].body, edit.body)
+  })
+  await t.test(
+    'password change requires current password and revokes other sessions',
+    async () => {
+      const other = await session({
+        ...auth,
+        email: 'b@example.test',
+        register: false,
+      })
+      const change = { password: 'replacement-test-123', current: 'incorrect' }
+      assert.equal((await post('password', change, b)).status, 403)
+      assert.ok((await feed(other)).user)
+      assert.equal(
+        (await post('password', { ...change, current: auth.password }, b))
+          .status,
+        200,
+      )
+      assert.equal((await feed(other)).user, null)
+      assert.ok((await feed(b)).user)
+      const next = await session({
+        ...auth,
+        email: 'b@example.test',
+        password: change.password,
+        register: false,
+      })
+      await post('logout-others', {}, next)
+      assert.equal((await feed(b)).user, null)
     },
   )
   await t.test('deletion and sign out', async () => {
