@@ -9,7 +9,7 @@ const labels = {
   'My posts': 'എന്റെ പോസ്റ്റുകൾ',
   Hidden: 'മറച്ചവ',
   'Report an issue': 'പരാതി നൽകുക',
-  'About the pilot': 'പദ്ധതിയെക്കുറിച്ച്',
+  'About the pilot': 'പദ്ധതി വിവരങ്ങൾ',
   'About this pilot': 'പദ്ധതിയെക്കുറിച്ച്',
   'Log in': 'ലോഗിൻ',
   'Join community': 'അംഗമാകുക',

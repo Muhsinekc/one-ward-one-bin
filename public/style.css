@@ -872,3 +872,18 @@ nav button {
     font-size: 12px;
   }
 }
+@media (max-width: 350px) {
+  html[lang='ml'] nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  html[lang='ml'] nav [data-view='Saved'] {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-width: 1120px) {
+  html[lang='ml'] nav button {
+    padding-inline: 8px;
+    gap: 8px;
+    font-size: 12px;
+  }
+}
