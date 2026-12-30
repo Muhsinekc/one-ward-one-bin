@@ -4,6 +4,9 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'owob-'))
+process.env.CODESPACES = 'true'
+process.env.CODESPACE_NAME = 'pilot-test'
+process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN = 'app.github.dev'
 process.env.PORT = '0'
 process.env.MODERATOR_ID = '3'
 const { default: server } = await import('./server.js')
@@ -122,6 +125,26 @@ test('Local service', async (t) => {
         200,
       )
       assert.equal((await feed(b)).posts[0].comments.length, 0)
+    },
+  )
+  await t.test(
+    'Codespaces accepts only its own HTTPS preview origin',
+    async () => {
+      const preview = 'https://pilot-test-0.app.github.dev'
+      const login = { ...auth, register: false }
+      const res = await post('auth', login, '', preview)
+      assert.equal(res.status, 200)
+      assert.match(res.headers.get('set-cookie'), /Secure/)
+      assert.equal(
+        (await post('auth', login, '', 'https://other-0.app.github.dev'))
+          .status,
+        403,
+      )
+      assert.equal(
+        (await post('auth', login, '', preview.replace('https:', 'http:')))
+          .status,
+        403,
+      )
     },
   )
   await t.test('deletion and sign out', async () => {

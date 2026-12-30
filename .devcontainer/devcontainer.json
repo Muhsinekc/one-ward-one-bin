@@ -1,0 +1,10 @@
+{
+  "name": "One Ward One Bin",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "forwardPorts": [4317],
+  "portsAttributes": {
+    "4317": { "label": "One Ward One Bin", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "npm ci --ignore-scripts --no-audit --no-fund",
+  "postAttachCommand": "bash .devcontainer/preview.sh"
+}

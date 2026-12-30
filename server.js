@@ -80,9 +80,21 @@ if (
     )
 }
 db.exec('PRAGMA user_version=1')
+const { CODESPACE_NAME, GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN } = process.env
+const previewHost =
+  process.env.CODESPACES === 'true' && CODESPACE_NAME
+    ? CODESPACE_NAME +
+      '-' +
+      (process.env.PORT ?? 4317) +
+      '.' +
+      (GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN || 'app.github.dev')
+    : null
 app.disable('x-powered-by')
 app.use((req, res, next) => {
-  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || ''))
+  if (
+    req.headers.host !== previewHost &&
+    !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')
+  )
     return res.sendStatus(403)
   res.set({
     'X-Content-Type-Options': 'nosniff',
@@ -92,7 +104,11 @@ app.use((req, res, next) => {
   })
   if (
     req.method === 'POST' &&
-    req.headers.origin !== 'http://' + req.headers.host
+    !(previewHost && req.headers.origin === 'https://' + previewHost) &&
+    !(
+      req.headers.host !== previewHost &&
+      req.headers.origin === 'http://' + req.headers.host
+    )
   )
     return res.sendStatus(403)
   next()
@@ -165,6 +181,9 @@ app.post('/api/auth', async (req, res) => {
   res
     .cookie('sid', token, {
       httpOnly: true,
+      secure: Boolean(
+        previewHost && req.headers.origin === 'https://' + previewHost,
+      ),
       sameSite: 'strict',
       maxAge: 604800000,
     })
@@ -344,17 +363,19 @@ app.post('/api/posts/:pid', (req, res) => {
   res.json({})
 })
 app.use((err, req, res, next) =>
-  res
-    .status(err.status || 400)
-    .json({
-      error: err.explained
-        ? err.message
-        : err instanceof multer.MulterError
-          ? 'Upload one file up to 30 MB.'
-          : 'Request failed. Check the form and try again.',
-    }),
+  res.status(err.status || 400).json({
+    error: err.explained
+      ? err.message
+      : err instanceof multer.MulterError
+        ? 'Upload one file up to 30 MB.'
+        : 'Request failed. Check the form and try again.',
+  }),
 )
-const server = app.listen(Number(process.env.PORT ?? 4317), '127.0.0.1', () =>
-  server.address() && console.log('http://127.0.0.1:' + server.address().port),
+const server = app.listen(
+  Number(process.env.PORT ?? 4317),
+  '127.0.0.1',
+  () =>
+    server.address() &&
+    console.log('http://127.0.0.1:' + server.address().port),
 )
 export default server

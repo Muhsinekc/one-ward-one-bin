@@ -4,6 +4,16 @@ A local community platform for Kerala residents to document waste issues, organi
 
 ![Community preview](preview.png)
 
+## Open and edit from a phone
+
+[Create a private development workspace in GitHub Codespaces](https://codespaces.new/Muhsinekc/one-ward-one-bin)
+
+1. Sign in with your own GitHub account. Choose the smallest machine available and create the codespace. On a phone, use the browser’s desktop site mode and landscape orientation.
+2. Wait for setup. Open **Ports** in the bottom panel, keep **4317** private and open its forwarded link in a new browser tab. If startup fails, run **npm start** in the terminal. Use test data only.
+3. Switch back to the editor. Edit **public/style.css** or **public/index.html**, save, then refresh the preview. Each workspace has its own database and uploads.
+4. In **Source Control**, review your changes, commit and sync. If you lack write access, accept GitHub’s fork prompt or fork the project first. Open a pull request back to the original repository for review. Never commit private media or secrets.
+5. Stop the codespace at https://github.com/codespaces when finished. Free usage has limits. Storage continues while a stopped workspace exists. After pushing your code, delete unused workspaces only if you no longer need their local data.
+
 ## Try it locally
 
 Install Node.js 24 with npm. From this directory run
