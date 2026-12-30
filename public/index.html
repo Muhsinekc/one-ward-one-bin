@@ -6,7 +6,7 @@
     <link rel="icon" href="/icon.svg" />
     <title>One Ward One Bin · Community</title>
     <link rel="stylesheet" href="/style.css" />
-    <script defer src="/icons.js"></script>
+    <link rel="stylesheet" href="/journey.css"/><script defer src="/icons.js"></script>
     <script defer src="/language.js"></script>
     <script type="module" src="/app.js"></script>
   </head>
@@ -50,6 +50,7 @@
         </div>
       </div>
     </header>
+    <div id="journey"></div><dialog id="sortModal"></dialog>
     <main>
       <nav id="nav" aria-label="Community navigation"></nav>
       <section>
@@ -64,14 +65,7 @@
         <div id="extra"></div><div id="feed" aria-live="polite"></div>
       </section>
       <aside>
-        <div class="banner">
-          <div class="eyebrow">KERALA COMMUNITY</div>
-          <h2>Cleaner wards<br />start with us.</h2>
-          <p>Spot waste in your area?<br />Let your neighbours know.</p>
-          <button class="deep" data-do="report">
-            <i data-lucide="flag"></i> Report an issue
-          </button>
-        </div>
+        <div class="card" id="binPanel"></div>
         <div class="card side">
           <h3>Community pulse <i data-lucide="activity"></i></h3>
           <div id="stats"></div>
