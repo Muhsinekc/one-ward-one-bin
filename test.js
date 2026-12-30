@@ -310,3 +310,14 @@ test('Local service', async (t) => {
     assert.ok((await feed(await session({ ...auth, register: false }))).user)
   })
 })
+
+test('Public build loads passkeys and keeps credentials server-side', () => {
+  const html = readFileSync('docs/index.html', 'utf8')
+  assert.match(html, /data-hosted/)
+  assert.match(html, /src="passkeys.js"/)
+  const js = readFileSync('docs/network.js', 'utf8')
+  assert.equal(js, readFileSync('public/network.js', 'utf8'))
+  assert.match(js, /startRegistration/)
+  assert.match(js, /startAuthentication/)
+  assert.doesNotMatch(js, /SERVICE_ROLE_KEY|SUPABASE_DB_URL/)
+})

@@ -129,6 +129,12 @@ Residents can change their display name and default ward. A report keeps its ori
 
 [Open One Ward One Bin](https://muhsinekc.github.io/one-ward-one-bin/) or [share a meeting pin](https://muhsinekc.github.io/one-ward-one-bin/map.html). GitHub Pages publishes only docs/ from main. Run `npm ci` and `node build-pages.js` after editing the public sources and commit the generated docs alongside the changes. Never copy local data into docs.
 
-The public site uses Supabase email links with PKCE. Allow https://muhsinekc.github.io/one-ward-one-bin/ in Auth redirect settings. The default email service is limited to project team addresses. Wider access requires a configured mail service. The public map and demo require no account.
+The public site uses discoverable passkeys. Choose Create account once, save the passkey in a synced password manager or on a security key, then use Sign in with passkey. Each registration creates a separate account. A second device needs access to the same passkey. Losing the only copy means losing access. There is no email reset for these accounts. The local email workflow is separate. The public map and demo require no account.
+
+The ward-passkey Edge Function verifies WebAuthn on the server via SimpleWebAuthn. It accepts unauthenticated challenges and requires user verification before issuing any session. Deploy with JWT verification disabled only for this function. Apply the passkey migration first. Supabase provides server-only database and Auth credentials to the function. Never put them in docs. Random .invalid addresses are internal identifiers and cannot receive mail. No email is sent. The private tables hold public keys and short-lived single-use challenges.
+
+The site origin is https://muhsinekc.github.io. All projects under this origin share browser storage. Publish only trusted code on this hostname. Moving to a different hostname requires an account migration plan. The pilot caps challenge requests across the whole site at 40 registrations and 200 sign-ins per five minutes. Review rate limits, abuse protection and recovery before expansion.
+
+To test, register a disposable passkey in an isolated browser profile, confirm the ward form loads, sign out, then sign in using the same passkey. Confirm the user ID stays the same. Never log tokens. Run npm test and rebuild docs before pushing.
 
 Search and tiles use OpenStreetMap community services for light interactive use. Search only on explicit submission. Follow the [tile policy](https://operations.osmfoundation.org/policies/tiles/) and [search policy](https://operations.osmfoundation.org/policies/nominatim/). Switch providers before expanding traffic. Pins are URL fragments, independent of report records.

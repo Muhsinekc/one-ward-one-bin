@@ -61,8 +61,9 @@ function login(mode = 'signin') {
     root.innerHTML = `<div class="entry"><div class="story"><div><span class="over">ONE WARD ONE BIN · INDIA</span><h1>One country.<br><em>Ward by ward.</em></h1><p>Find your neighbourhood, plan a cleanup and follow waste from pickup to verification.</p><a href="map.html"><strong>Explore the India map →</strong></a></div>${street}</div>
  <div class="sheet"><span class="over">COMMUNITY PILOT</span><h2>Explore your ward</h2>
  <p>${action('tour', 'Preview the dashboard', 'quiet')}</p><small>Try sample reports and collection routes without signing in.</small><hr>
- <h3>Sign in by email</h3><p class="muted">Email delivery is currently limited to the project team. Open your link in this browser.</p>
- <form data-op="magic">${field('Email', 'email', '', 'type="email" autocomplete="email"')}${send('Send sign-in link')}</form><p id="authError" role="status"></p></div></div>`
+ <h3>Your ward account</h3><p class="muted">Use your device’s screen lock or a security key. No email required.</p>
+ <div class="inline">${action('login', 'Sign in with passkey', 'primary')}${action('register', 'Create account')}</div>
+ <p id="authError" role="status"></p><small>New here? Create a passkey and keep it synced or backed up. Losing it means losing access. Email accounts are separate.</small></div></div>`
     return
   }
   const signup = mode === 'signup',
@@ -439,6 +440,32 @@ async function click(b) {
     return reportForm('removeCrew', { target: b.dataset.remove })
   if (op === 'close') return dialog.close()
   if (op === 'tour') return preview()
+  if (hosted && (op === 'register' || op === 'login')) {
+    if (!window.SimpleWebAuthnBrowser?.browserSupportsWebAuthn())
+      throw Error('Open this page in a browser that supports passkeys.')
+    const request = async (body) => {
+      const { data, error } = await client.functions.invoke('ward-passkey', {
+        body,
+      })
+      if (error)
+        throw Error(
+          error.context?.status === 429
+            ? 'Too many requests. Try again in five minutes.'
+            : 'Passkey verification failed. Try signing in again with your saved passkey.',
+        )
+      return data
+    }
+    const { id, options } = await request({ kind: op })
+    const response = await (
+      op === 'register'
+        ? window.SimpleWebAuthnBrowser.startRegistration
+        : window.SimpleWebAuthnBrowser.startAuthentication
+    )({ optionsJSON: options })
+    const session = await request({ kind: op, id, response })
+    const { error } = await client.auth.setSession(session)
+    if (error) throw error
+    return init()
+  }
   if (['signin', 'signup', 'reset'].includes(op)) return login(op)
   if (op === 'profile') return profile()
   if (op === 'refresh') return refresh()
@@ -462,16 +489,6 @@ async function click(b) {
 async function submit(f) {
   const op = f.dataset.op
   const d = Object.fromEntries(new FormData(f))
-  if (op === 'magic') {
-    const { error } = await client.auth.signInWithOtp({
-      email: d.email.trim(),
-      options: { emailRedirectTo: base },
-    })
-    if (error) throw error
-    $('#authError').textContent =
-      'If eligible, check your inbox. Open the link in this browser.'
-    return
-  }
   if (['signin', 'signup', 'reset', 'recover'].includes(op)) {
     const result =
       op === 'signin'

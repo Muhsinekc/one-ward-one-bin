@@ -54,6 +54,10 @@ function html(file, connect, images) {
 writeFileSync(
   dest + 'index.html',
   html('network.html', host, host)
+    .replace(
+      '<script defer src="/supabase.js"',
+      '<script defer src="passkeys.js"></script><script defer src="/supabase.js"',
+    )
     .replace('<body>', '<body data-hosted>')
     .replace(
       '<a href="/">Local community</a',
@@ -69,4 +73,9 @@ writeFileSync(
     'https://tile.openstreetmap.org',
   ).replace('href="network.html"', 'href="./"'),
 )
+copy(
+  'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js',
+  'passkeys.js',
+)
+copy('node_modules/@simplewebauthn/browser/LICENSE.md', 'passkeys-LICENSE.md')
 writeFileSync(dest + '.nojekyll', '')
