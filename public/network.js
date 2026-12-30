@@ -151,6 +151,7 @@ function draw() {
   const labels = [
     'Feed',
     'Issues',
+    ...(demo ? [] : ['My posts']),
     'Saved',
     'Following',
     'Alerts',
@@ -192,6 +193,7 @@ function matching() {
       if (tab === 'Operations' && data.role === 'crew' && p.crew !== uid)
         return false
       if (
+        (tab === 'My posts' && p.author !== uid) ||
         (tab === 'Saved' && !p.saved) ||
         (tab === 'Following' && !p.following)
       )
@@ -255,7 +257,6 @@ function list() {
   box.innerHTML =
     matching().map(card).join('') ||
     '<div class="sheet"><h2>No matching posts</h2><p>New ward reports will appear here.</p></div>'
-  for (const el of box.querySelectorAll('[data-media]')) loadMedia(el)
 }
 async function loadMedia(el) {
   const path = el.dataset.media
@@ -263,7 +264,7 @@ async function loadMedia(el) {
     .from('ward-media')
     .createSignedUrl(path, 600)
   if (error || !data) {
-    el.textContent = 'Media unavailable'
+    el.innerHTML = action('media', 'Media unavailable · Retry')
     return
   }
   const video = /\.(webm|mp4)$/.test(path)
@@ -278,7 +279,27 @@ async function loadMedia(el) {
     media.loading = 'lazy'
     media.alt = 'Resident upload'
   }
+  media.onerror = () => {
+    el.innerHTML = action('media', 'Reload attachment')
+  }
   el.replaceChildren(media)
+}
+function validPin(pair) {
+  if (typeof pair !== 'string' || !/^\d{1,2}\.\d{5},\d{1,2}\.\d{5}$/.test(pair))
+    return false
+  const [lat, lng] = pair.split(',').map(Number)
+  return lat >= 6 && lat <= 37.6 && lng >= 68 && lng <= 97.6
+}
+function postText(message) {
+  const i = message.lastIndexOf('\n📍 ')
+  const pin = message.slice(i + 4)
+  if (i < 0 || !validPin(pin)) return esc(message)
+  return (
+    esc(message.slice(0, i)) +
+    '<br><a class="pinLink" href="map.html#' +
+    pin +
+    '" target="_blank" rel="noopener">📍 View public location ↗</a>'
+  )
 }
 function card(p) {
   const mine = p.author === uid,
@@ -298,8 +319,8 @@ function card(p) {
     if (admin && p.stage !== 'Reported') ops += action('reopen', 'Reopen')
   }
   return `<div class="sheet" data-id="${p.id}"><div class="between"><strong>#${p.id} · ${esc(p.name)}</strong><span class="chip ${p.stage}">${issue ? p.stage : p.kind}</span></div>
- <small>${date(p.created)}</small><p class="text">${esc(p.message)}</p>
- ${p.media ? '<div data-media="' + esc(p.media) + '">Loading media…</div>' : ''}
+ <small>${date(p.created)}</small><p class="text">${postText(p.message)}</p>
+ ${p.media ? '<div data-media="' + esc(p.media) + '">' + action('media', /\.(webm|mp4)$/.test(p.media) ? '▶ Load video' : 'Load photo') + '</div>' : ''}
  ${p.scheduled ? '<p class="traceLine">' + esc(p.crew_name) + ' · ' + date(p.scheduled) + (p.stage === 'Assigned' && new Date(p.scheduled) < new Date() ? ' · Overdue' : '') + '</p>' : ''}
  ${p.kg ? '<p>' + p.kg + ' kg · ' + esc(p.destination) + '</p>' : ''}
  ${p.history.length ? '<details><summary>Activity (' + p.history.length + ')</summary>' + p.history.map((h) => '<p class="traceLine"><b>' + esc(h.name || 'Former member') + ' · ' + esc(h.kind) + '</b><br>' + esc(h.note) + '<br><small>' + date(h.created) + '</small></p>').join('') + '</details>' : ''}
@@ -315,7 +336,9 @@ function reportForm(op, p) {
     return form(
       'Post to this ward',
       op,
-      '<label>Type<select name="kind"><option>Issue</option><option>Cleanup</option><option>Discussion</option><option>Idea</option></select></label><label>Message<textarea name="message" rows="4" maxlength="1500" required></textarea></label><label>Photo or video · up to 30 MB<input name="file" type="file" accept="image/png,image/jpeg,video/mp4,video/webm"></label><small>Visible to members who select this ward. Avoid personal addresses, faces and identifying details. Original files may contain location metadata.</small>',
+      '<label>Type<select name="kind"><option>Issue</option><option>Cleanup</option><option>Discussion</option><option>Idea</option></select></label><label>Message<textarea name="message" rows="4" maxlength="1500" required></textarea></label><div class="pinTools">' +
+        action('pin', 'Choose a public place on the map') +
+        '<output id="chosen"></output><span id="clearPin"></span></div><div id="picker"></div><label>Photo or video · up to 30 MB<input name="file" type="file" accept="image/png,image/jpeg,video/mp4,video/webm"></label><div id="attachment"></div><small>Visible to members who select this ward. Avoid personal addresses, faces and identifying details. Original files may contain location metadata.</small>',
       'Publish',
     )
   if (op === 'crew')
@@ -438,6 +461,23 @@ async function click(b) {
   }
   if (b.dataset.remove)
     return reportForm('removeCrew', { target: b.dataset.remove })
+  if (op === 'media') return loadMedia(b.closest('[data-media]'))
+  if (op === 'pin') {
+    const box = $('#picker')
+    box.innerHTML = box.firstChild
+      ? ''
+      : '<iframe title="Choose a public landmark" src="map.html?pick"></iframe>'
+    return
+  }
+  if (op === 'unpin') {
+    setPin('')
+    return
+  }
+  if (op === 'detach') {
+    $('#editor [name=file]').value = ''
+    resetAttachment()
+    return
+  }
   if (op === 'close') return dialog.close()
   if (op === 'tour') return preview()
   if (hosted && (op === 'register' || op === 'login')) {
@@ -524,6 +564,16 @@ async function submit(f) {
     return refresh()
   }
   if (op === 'publish') {
+    d.message = d.message.trim()
+    if (!d.message) throw Error('Describe what happened before publishing.')
+    const pin = $('#chosen').value
+    if (validPin(pin)) d.message += '\n📍 ' + pin
+    if (d.message.length > 1500)
+      throw Error(
+        'Shorten the message by ' +
+          (d.message.length - 1500) +
+          ' characters to include the pin.',
+      )
     const file = d.file
     delete d.file
     if (file?.size) {
@@ -578,6 +628,57 @@ async function guard(button, fn) {
     if (button) button.disabled = false
   }
 }
+function setPin(pair) {
+  $('#chosen').value = pair
+  $('#clearPin').innerHTML = pair ? action('unpin', 'Remove pin') : ''
+  $('#picker').replaceChildren()
+}
+window.addEventListener('message', (e) => {
+  const frame = $('#picker iframe')
+  if (
+    frame &&
+    e.source === frame.contentWindow &&
+    e.origin === location.origin &&
+    e.data?.type === 'ward-pin' &&
+    validPin(e.data.pair)
+  )
+    setPin(e.data.pair)
+})
+let attachmentURL
+function resetAttachment() {
+  if (attachmentURL) URL.revokeObjectURL(attachmentURL)
+  attachmentURL = null
+  $('#attachment')?.replaceChildren()
+}
+dialog.addEventListener('close', resetAttachment)
+dialog.addEventListener('change', (e) => {
+  if (e.target.name !== 'file') return
+  resetAttachment()
+  const file = e.target.files[0]
+  if (!file) return
+  const box = $('#attachment')
+  if (
+    !/^(image\/(jpeg|png)|video\/(mp4|webm))$/.test(file.type) ||
+    file.size > 31457280 ||
+    !file.size
+  ) {
+    e.target.value = ''
+    box.textContent = 'Choose a JPG, PNG, MP4 or WebM file up to 30 MB.'
+    return
+  }
+  const video = file.type.startsWith('video/')
+  const preview = document.createElement(video ? 'video' : 'img')
+  if (video) {
+    preview.controls = true
+    preview.playsInline = true
+  } else preview.alt = 'Attachment preview'
+  preview.src = attachmentURL = URL.createObjectURL(file)
+  box.innerHTML = action(
+    'detach',
+    'Remove attachment · ' + (file.size / 1048576).toFixed(2) + ' MB',
+  )
+  box.prepend(preview)
+})
 document.addEventListener('submit', (e) => {
   e.preventDefault()
   guard(e.submitter, () => submit(e.target))

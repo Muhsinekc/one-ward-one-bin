@@ -154,3 +154,6 @@ details,
     order: 2;
   }
 }
+body:has(#attach:not([hidden])) header {
+  display: none;
+}

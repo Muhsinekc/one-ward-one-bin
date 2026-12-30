@@ -323,3 +323,31 @@ select[name='area'] {
     padding: 8px;
   }
 }
+.pinTools,
+#attachment {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#picker iframe {
+  width: 100%;
+  height: 66dvh;
+  border: 1px solid #abcab9;
+  border-radius: 16px;
+}
+#attachment img,
+#attachment video {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  background: #eef4e8;
+  border-radius: 12px;
+}
+.pinLink {
+  display: inline-block;
+  margin-top: 12px;
+  color: #12543c;
+  font-weight: bold;
+}

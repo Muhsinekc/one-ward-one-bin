@@ -321,3 +321,10 @@ test('Public build loads passkeys and keeps credentials server-side', () => {
   assert.match(js, /startAuthentication/)
   assert.doesNotMatch(js, /SERVICE_ROLE_KEY|SUPABASE_DB_URL/)
 })
+
+test('Public map and reporting assets match their sources', () => {
+  for (const file of ['map.js', 'map.css', 'network.css']) {
+    assert.equal(readFileSync('docs/' + file, 'utf8'), readFileSync('public/' + file, 'utf8'))
+  }
+  assert.match(readFileSync('docs/map.html', 'utf8'), /id="attach"/)
+})

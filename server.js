@@ -147,7 +147,7 @@ app.use('/leaflet', express.static('node_modules/leaflet/dist'))
 app.get('/map.html', (req, res) => {
   res.set(
     'Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
   )
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   res.sendFile(path.resolve('public/map.html'))

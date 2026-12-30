@@ -138,3 +138,9 @@ The site origin is https://muhsinekc.github.io. All projects under this origin s
 To test, register a disposable passkey in an isolated browser profile, confirm the ward form loads, sign out, then sign in using the same passkey. Confirm the user ID stays the same. Never log tokens. Run npm test and rebuild docs before pushing.
 
 Search and tiles use OpenStreetMap community services for light interactive use. Search only on explicit submission. Follow the [tile policy](https://operations.osmfoundation.org/policies/tiles/) and [search policy](https://operations.osmfoundation.org/policies/nominatim/). Switch providers before expanding traffic. Pins are URL fragments, independent of report records.
+
+## Resident reporting
+
+Choose New post and optionally select a public landmark on the map. Press Use this pin in post to attach it. Coordinates are part of the message and visible to anyone who selects the ward. Never attach a private address. Review your attachment before posting. Original files may retain location metadata. My posts filters the latest 500 posts in the current ward. Media loads on demand to conserve bandwidth.
+
+Before a wider rollout, recruit verified local administrators and collection crews, set up a moderation and escalation process, add recovery for lost passkeys, and test uploads on physical Android and iOS devices. Map pins are resident-selected locations, not vehicle tracking.

@@ -14,6 +14,16 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 })
   .on('tileerror', () => say('Map tiles unavailable. Check your connection.'))
   .addTo(map)
+if (window.parent !== window && location.search === '?pick') {
+  $('attach').hidden = false
+  $('share').hidden = true
+  $('attach').onclick = () =>
+    parent.postMessage(
+      { type: 'ward-pin', pair: $('coords').textContent },
+      location.origin,
+    )
+  document.querySelector('header').hidden = true
+}
 let marker
 function pin(lat, lng, zoom = true) {
   if (
