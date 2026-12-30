@@ -31,6 +31,18 @@ Visit http://127.0.0.1:4317 and choose **Join community**. Use a test email and 
 - Choose **Report an issue**. Only the author can mark it in progress, resolved or reported again. These updates are self-reported. No reports are forwarded to government services.
 - Sample names, activity and counts are fictional. The sample cleanup photograph was generated with AI.
 
+## Follow the truck
+
+Select **Sort waste** to explore four streams, then **Follow the truck** for a step-by-step illustrated example. The route, timing, bin colours and destination are explanatory. They do not represent a vehicle location, actual service schedule or mandated bin colours. Follow your local body's instructions. The stream categories follow the [Environment Ministry overview of the Solid Waste Management Rules 2026](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2219676&lang=1&reg=6).
+
+## Pickup board
+
+Choose a district, local body name and ward number. Use identical spelling across installations. Each signed-in resident can submit one current observation per ward, replace it or withdraw it. The board counts the last 24 hours and hides older reports. All observations are unverified. Never enter personal addresses.
+
+The default is SQLite. With a registered 64-character random hexadecimal credential in DATA_DIR/board.token, the server uses the dedicated Supabase project for the board alone. Checking a ward sends its location fields and, if signed in, a ward-specific pseudonymous identifier. Submitting also sends the selected status. The server uses a publishable project identifier and a separate private credential. Never paste that credential into an issue or commit it. The Supabase migration is included for reference. Private installation registration is separate. A fresh clone or Codespace is local until enrolled. A shared server that loses network access displays an error instead of silently creating local reports. Data over seven days old is cleared during subsequent shared submissions.
+
+Profiles, passwords, media and the main feed remain local. Snapshots do not contain shared board data or installation credentials.
+
 ## Local controls and recovery
 
 Open **Preferences** in the navigation to hide sample posts or turn off automatic video playback for this browser. Use **My profile** to change your password or sign out other sessions. A password change requires the old password and signs out other sessions. Choose **Edit post** from your own post's menu to correct its message. Editing a report clears existing confirmations. Conflicting edits are rejected.

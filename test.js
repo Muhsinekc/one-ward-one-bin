@@ -45,6 +45,28 @@ test('Local service', async (t) => {
   t.after(() => server.close())
   const a = await session(auth)
   const b = await session({ ...auth, email: 'b@example.test' })
+  await t.test(
+    'ward board separates wards, updates individual reports and supports withdrawal',
+    async () => {
+      const area = { district: 'Kannur', council: 'Test council', ward: 3 }
+      const read = async (body = {}, cookie = '') =>
+        (await post('board', { ...area, ...body }, cookie)).json()
+      assert.equal(
+        (await post('board', { ...area, state: 'seen' })).status,
+        401,
+      )
+      assert.equal((await post('board', { ...area, ward: 0 }, a)).status, 400)
+      assert.equal((await read({ state: 'seen' }, a)).seen, 1)
+      assert.equal((await read({ state: 'missed' }, b)).missed, 1)
+      const changed = await read({ state: 'collected' }, a)
+      assert.equal(changed.seen, 0)
+      assert.equal(changed.collected, 1)
+      assert.equal(changed.mine, 'collected')
+      assert.equal((await read()).mine, null)
+      assert.equal((await read({ ward: 4 })).missed, 0)
+      assert.equal((await read({ state: 'withdraw' }, b)).missed, 0)
+    },
+  )
   await t.test('session, origin and credential checks', async () => {
     assert.equal(
       (await post('auth', auth, '', 'https://example.test')).status,

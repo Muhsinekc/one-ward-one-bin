@@ -1,4 +1,5 @@
 import { districts } from './public/districts.js'
+import { installBoard } from './board.js'
 import express from 'express'
 import multer from 'multer'
 import { DatabaseSync } from 'node:sqlite'
@@ -217,6 +218,7 @@ app.post('/api/auth', async (req, res) => {
     })
     .json({})
 })
+installBoard(app, db, dir)
 app.get('/api/feed', (req, res) => {
   const uid = req.user?.id || 0
 

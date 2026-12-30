@@ -1,0 +1,109 @@
+import { readFileSync, existsSync } from 'node:fs'
+import { createHmac } from 'node:crypto'
+import { join } from 'node:path'
+import { districts } from './public/districts.js'
+
+// Public API identifier only. The independent installation credential stays on the server.
+const endpoint =
+  'https://ogwlouufkyoabdnuccmv.supabase.co/rest/v1/rpc/ward_pickups'
+const apikey = 'sb_publishable_gIYOU1L-2T5Jk20RC9UEpQ_-utJcVWb'
+export function installBoard(app, db, dir) {
+  const file = join(dir, 'board.token')
+  const token = existsSync(file) ? readFileSync(file, 'utf8').trim() : ''
+  const shared = /^[a-f0-9]{64}$/.test(token)
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS local_board(place TEXT, reporter INTEGER,state TEXT,observed INTEGER,PRIMARY KEY(place,reporter))',
+  )
+  app.get('/api/board', (req, res) => res.json({ shared }))
+  app.post('/api/board', async (req, res) => {
+    const { district, council, ward, state = null } = req.body || {}
+    const place =
+      typeof council === 'string' ? council.trim().replace(/\s+/g, ' ') : ''
+    if (
+      !districts.some((d) => d[0] === district) ||
+      !Number.isInteger(ward) ||
+      ward < 1 ||
+      ward > 999 ||
+      !/^[\p{L}\p{M} .'-]{2,64}$/u.test(place) ||
+      !/\p{L}/u.test(place) ||
+      ![null, 'seen', 'collected', 'missed', 'withdraw'].includes(state)
+    )
+      return res
+        .status(400)
+        .json({ error: 'Choose a district, local body and ward number.' })
+    const uid = req.user?.id
+    if (state && !uid)
+      return res.status(401).json({ error: 'Sign in to contribute a report.' })
+    const key = JSON.stringify([district, place.toLowerCase(), ward])
+    if (shared) {
+      const reporter = uid
+        ? createHmac('sha256', token)
+            .update(key + ':' + uid)
+            .digest('hex')
+        : null
+      try {
+        const r = await fetch(endpoint, {
+          method: 'POST',
+          redirect: 'error',
+          headers: { apikey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            access_token: token,
+            area: district,
+            local_body: place,
+            ward_no: ward,
+            reporter,
+            update_to: state,
+          }),
+          signal: AbortSignal.timeout(9000),
+        })
+        if (!r.ok) throw Error('Board unavailable')
+        const result = await r.json()
+        return res.json({
+          shared,
+          seen: result.seen,
+          collected: result.collected,
+          missed: result.missed,
+          latest: result.latest,
+          mine: result.mine,
+        })
+      } catch {
+        return res
+          .status(503)
+          .json({
+            error:
+              'The shared board is unavailable. Check again before retrying.',
+          })
+      }
+    }
+    if (state === 'withdraw')
+      db.prepare('DELETE FROM local_board WHERE place=? AND reporter=?').run(
+        key,
+        uid,
+      )
+    else if (state)
+      db.prepare('INSERT OR REPLACE INTO local_board VALUES(?,?,?,?)').run(
+        key,
+        uid,
+        state,
+        Date.now(),
+      )
+    const counts = {
+      shared,
+      seen: 0,
+      collected: 0,
+      missed: 0,
+      mine: null,
+      latest: null,
+    }
+    for (const row of db
+      .prepare(
+        'SELECT * FROM local_board WHERE place=? AND observed>=? ORDER BY observed',
+      )
+      .all(key, Date.now() - 86400000)) {
+      counts[row.state]++
+      if (row.reporter === uid) counts.mine = row.state
+      counts.latest = new Date(row.observed).toISOString()
+    }
+    res.json(counts)
+  })
+}

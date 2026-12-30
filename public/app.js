@@ -22,8 +22,9 @@ let region = '*',
   alerts = [],
   subscriptions = [],
   resident = null
-import {showJourney} from './journey.js'
-let missed=false
+import { setBoardUser } from './pickups.js'
+import { showJourney } from './journey.js'
+let missed = false
 const modal = $('#modal')
 const kinds = {
   Cleanup: 'leaf',
@@ -312,7 +313,12 @@ function render() {
     )
     .join('')
   const q = $('#search').value.trim().toLowerCase()
-  showJourney(view==='Community'&&tab==='All posts'&&!q)
+  showJourney(view === 'Community' && tab === 'All posts' && !q)
+  setBoardUser(user?.id || null)
+  $('#pickupBoard').hidden = !(
+    view === 'My ward' ||
+    (view === 'Community' && tab === 'All posts' && !q)
+  )
   const available = preferences().samples ? posts : posts.filter((p) => !p.demo)
   const visible =
     view === 'Review queue'
@@ -538,8 +544,9 @@ function compose(issue) {
   const kind = modal.querySelector('[name=kind]')
   kind.onchange = () => ($('#category').hidden = kind.value !== 'Issue')
   kind.onchange()
-  if(issue&&missed)modal.querySelector('[name=category]').value='Missed collection'
-  missed=false
+  if (issue && missed)
+    modal.querySelector('[name=category]').value = 'Missed collection'
+  missed = false
   modal.querySelector('[name=media]').onchange = (e) => {
     releasePreview()
     const file = e.target.files[0]
@@ -620,7 +627,7 @@ async function act(b) {
     reveal(pid)
     return
   }
-  if(a==='report')missed=b.dataset.missed==='yes'
+  if (a === 'report') missed = b.dataset.missed === 'yes'
   if (a === 'close') {
     pending = null
     return modal.close()
@@ -776,6 +783,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.matches('img')) e.target.click()
 })
 document.addEventListener('submit', async (e) => {
+  if (!e.target.matches('[data-form],[data-comment]')) return
   e.preventDefault()
   const f = e.target,
     d = new FormData(f),

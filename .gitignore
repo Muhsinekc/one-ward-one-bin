@@ -5,6 +5,7 @@ restored*/
 snapshot.json
 restored.json
 .env*
+board.token
 *.sqlite*
 *.log
 .DS_Store
