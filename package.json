@@ -1,1 +1,19 @@
-{"name":"one-ward-one-bin","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test test.js"},"engines":{"node":">=24"},"dependencies":{"@fontsource-variable/manrope":"^6.0.0","express":"^5.3.0","lucide":"^1.97.0","multer":"^2.5.0"}}
+{
+  "name": "one-ward-one-bin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js restart.test.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "express": "^5.3.0",
+    "lucide": "^1.97.0",
+    "multer": "^2.5.0"
+  }
+}

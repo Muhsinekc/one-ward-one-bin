@@ -30,3 +30,24 @@ Do not expose this development server to the internet. Files receive basic signa
 ## Stack
 
 Node.js, built-in SQLite, Express, Multer, Manrope and Lucide. No API keys or external database are needed.
+
+## Windows launcher
+
+With Node.js 24 installed, open **Start-One-Ward.cmd**. On first use it runs npm ci if the dependencies are missing. Leave the terminal open during use. Ctrl+C stops the local server.
+
+## Local review queue
+
+Use the post options menu to flag a post or a comment. Only a configured moderator can read the flag descriptions, dismiss them or remove another account's content. By default no moderator is assigned. To designate an account you control, check its ID in **My profile**, stop the server, then start it in PowerShell with the correct numeric ID in place of 42.
+
+```powershell
+$env:MODERATOR_ID = '42'
+npm start
+```
+
+Only set this after verifying the account in the current database. The queue is local. It sends no emails or external notifications. On a phone, find it under **Menu**.
+
+## Languages and status updates
+
+The header language switch translates the main navigation and selected controls between English and Malayalam. Some guidance, errors and status text remain in English. Posts and comments remain in their original language.
+
+Residents can change their display name and default ward. A report keeps its original location. Updates to issue status can include a short note in the visible issue history.

@@ -1,133 +1,360 @@
 import express from 'express'
 import multer from 'multer'
-import {DatabaseSync} from 'node:sqlite'
-import {randomBytes,scrypt,timingSafeEqual} from 'node:crypto'
-import {promisify} from 'node:util'
-import {mkdirSync,writeFileSync,unlinkSync} from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
+import { mkdirSync, writeFileSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
 
-const app=express(), dir=path.resolve(process.env.DATA_DIR||'data')
-mkdirSync(dir,{recursive:true})
-const db=new DatabaseSync(path.join(dir,'community.sqlite'))
-const run=(sql,...args)=>db.prepare(sql).run(...args)
-const get=(sql,...args)=>db.prepare(sql).get(...args)
-const all=(sql,...args)=>db.prepare(sql).all(...args)
-const id=()=>randomBytes(24).toString('hex')
-const hash=promisify(scrypt)
+const app = express(),
+  dir = path.resolve(process.env.DATA_DIR || 'data')
+mkdirSync(dir, { recursive: true })
+const db = new DatabaseSync(path.join(dir, 'community.sqlite'))
+const run = (sql, ...args) => db.prepare(sql).run(...args)
+const get = (sql, ...args) => db.prepare(sql).get(...args)
+const all = (sql, ...args) => db.prepare(sql).all(...args)
+const id = () => randomBytes(24).toString('hex')
+const hash = promisify(scrypt)
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT,email TEXT UNIQUE,salt TEXT,key BLOB,ward TEXT);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER,expiry INTEGER);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY,uid INTEGER,name TEXT,ward TEXT,kind TEXT,body TEXT,media TEXT,status TEXT,created INTEGER,likes INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,pid INTEGER,uid INTEGER,body TEXT);
+CREATE TABLE IF NOT EXISTS flags(pid INTEGER,uid INTEGER,reason TEXT,PRIMARY KEY(pid,uid));
+CREATE TABLE IF NOT EXISTS details(pid INTEGER PRIMARY KEY,category TEXT,description TEXT);
+CREATE TABLE IF NOT EXISTS updates(pid INTEGER,status TEXT,created INTEGER,note TEXT);
 CREATE TABLE IF NOT EXISTS marks(pid INTEGER,uid INTEGER,action TEXT,PRIMARY KEY(pid,uid,action));
 `)
-if(!get('SELECT id FROM posts LIMIT 1')){
- for(const [name,ward,kind,body,media,hours,likes] of [
- ['Anjali Menon','Alappuzha','Cleanup','Our Sunday canal cleanup brought 18 neighbours together! We cleared the footpath and collected six sacks of plastic. Who’s joining us next week?','/cleanup.png',2,42],
- ['Faisal K','Kozhikode','Issue','The collection point near the market is overflowing again. Could we arrange a second pickup on market days?',null,5,13],
- ['Meera Nair','Kochi','Idea','Our apartment started a shelf for reusable glass jars. Has anyone tried something similar for cloth shopping bags?',null,8,23],
- ['Arun Das','Alappuzha','Discussion','What has helped your neighbours remember the dry waste pickup schedule?',null,24,9]
- ])run('INSERT INTO posts VALUES(NULL,NULL,?,?,?,?,?,?,?,?)',name,ward,kind,body,media,kind==='Issue'?'Reported':'',Date.now()-hours*3600000,likes)
+if (
+  !get('SELECT id FROM posts LIMIT 1') &&
+  !get('PRAGMA user_version').user_version
+) {
+  for (const [name, ward, kind, body, media, hours, likes] of [
+    [
+      'Anjali Menon',
+      'Alappuzha',
+      'Cleanup',
+      'Our Sunday canal cleanup brought 18 neighbours together! We cleared the footpath and collected six sacks of plastic. Who’s joining us next week?',
+      '/cleanup.png',
+      2,
+      42,
+    ],
+    [
+      'Faisal K',
+      'Kozhikode',
+      'Issue',
+      'The collection point near the market is overflowing again. Could we arrange a second pickup on market days?',
+      null,
+      5,
+      13,
+    ],
+    [
+      'Meera Nair',
+      'Kochi',
+      'Idea',
+      'Our apartment started a shelf for reusable glass jars. Has anyone tried something similar for cloth shopping bags?',
+      null,
+      8,
+      23,
+    ],
+    [
+      'Arun Das',
+      'Alappuzha',
+      'Discussion',
+      'What has helped your neighbours remember the dry waste pickup schedule?',
+      null,
+      24,
+      9,
+    ],
+  ])
+    run(
+      'INSERT INTO posts VALUES(NULL,NULL,?,?,?,?,?,?,?,?)',
+      name,
+      ward,
+      kind,
+      body,
+      media,
+      kind === 'Issue' ? 'Reported' : '',
+      Date.now() - hours * 3600000,
+      likes,
+    )
 }
+db.exec('PRAGMA user_version=1')
 app.disable('x-powered-by')
-app.use((req,res,next)=>{
- if(!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host||''))return res.sendStatus(403)
- res.set({'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'Cross-Origin-Resource-Policy':'same-origin'})
- if(req.method==='POST'&&req.headers.origin!=='http://'+req.headers.host)return res.sendStatus(403)
- next()
+app.use((req, res, next) => {
+  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || ''))
+    return res.sendStatus(403)
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy':
+      "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Cross-Origin-Resource-Policy': 'same-origin',
+  })
+  if (
+    req.method === 'POST' &&
+    req.headers.origin !== 'http://' + req.headers.host
+  )
+    return res.sendStatus(403)
+  next()
 })
 app.use(express.static('public'))
-app.get('/icons.js',(req,res)=>res.sendFile(path.resolve('node_modules/lucide/dist/umd/lucide.min.js')))
-app.get('/font.woff2',(req,res)=>res.sendFile(path.resolve('node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2')))
-app.use(express.json({limit:'12kb'}))
-app.use('/api',(req,res,next)=>{
- res.set('Cache-Control','no-store')
- req.token=req.headers.cookie?.match(/(?:^|; )sid=([a-f0-9]+)/)?.[1]||''
- req.user=get('SELECT id,name,ward FROM users JOIN sessions ON uid=id WHERE token=? AND expiry>?',req.token,Date.now())||null
- next()
+app.get('/icons.js', (req, res) =>
+  res.sendFile(path.resolve('node_modules/lucide/dist/umd/lucide.min.js')),
+)
+app.get('/font.woff2', (req, res) =>
+  res.sendFile(
+    path.resolve(
+      'node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2',
+    ),
+  ),
+)
+app.use(express.json({ limit: '12kb' }))
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  req.token = req.headers.cookie?.match(/(?:^|; )sid=([a-f0-9]+)/)?.[1] || ''
+  req.user =
+    get(
+      'SELECT id,name,ward FROM users JOIN sessions ON uid=id WHERE token=? AND expiry>?',
+      req.token,
+      Date.now(),
+    ) || null
+  if (req.user)
+    req.user.moderator = String(req.user.id) === process.env.MODERATOR_ID
+  next()
 })
-function check(ok,message='Check your entries',status=400){
- if(!ok)throw Object.assign(new Error(message),{status,explained:true})
+function check(ok, message = 'Check your entries', status = 400) {
+  if (!ok) throw Object.assign(new Error(message), { status, explained: true })
 }
-function field(s,max){
- check(typeof s==='string'&&s.trim().length>0&&s.trim().length<=max)
- return s.trim()
+function field(s, max) {
+  check(typeof s === 'string' && s.trim().length > 0 && s.trim().length <= max)
+  return s.trim()
 }
-app.post('/api/auth',async(req,res)=>{
- const {name,ward,password,register}=req.body
- const email=field(req.body.email,180).toLowerCase()
- check(/^\S+@\S+\.\S+$/.test(email)&&typeof password==='string'&&password.length>=8&&password.length<=128,'Use a valid email and an 8–128 character password.')
- let u=get('SELECT * FROM users WHERE email=?',email)
- const salt=u?.salt||id(),key=await hash(password,salt,64)
- if(register){
-  check(!u,'Email already registered. Sign in instead.')
-  run('INSERT INTO users VALUES(NULL,?,?,?,?,?)',field(name,48),email,salt,key,field(ward,90))
-  u=get('SELECT id FROM users WHERE email=?',email)
- }else check(u&&timingSafeEqual(key,u.key),'Incorrect email or password.',401)
- const token=id()
- run('DELETE FROM sessions WHERE expiry<? OR token=?',Date.now(),req.token)
- run('INSERT INTO sessions VALUES(?,?,?)',token,u.id,Date.now()+604800000)
- res.cookie('sid',token,{httpOnly:true,sameSite:'strict',maxAge:604800000}).json({})
+app.post('/api/auth', async (req, res) => {
+  const { name, ward, password, register } = req.body
+  const email = field(req.body.email, 180).toLowerCase()
+  check(
+    /^\S+@\S+\.\S+$/.test(email) &&
+      typeof password === 'string' &&
+      password.length >= 8 &&
+      password.length <= 128,
+    'Use a valid email and an 8–128 character password.',
+  )
+  let u = get('SELECT * FROM users WHERE email=?', email)
+  if (register) check(!u, 'Email already registered. Sign in instead.')
+  const salt = u?.salt || id(),
+    key = await hash(password, salt, 64)
+  if (register) {
+    check(
+      !get('SELECT id FROM users WHERE email=?', email),
+      'Email already registered. Sign in instead.',
+    )
+    run(
+      'INSERT INTO users VALUES(NULL,?,?,?,?,?)',
+      field(name, 48),
+      email,
+      salt,
+      key,
+      field(ward, 90),
+    )
+    u = get('SELECT id FROM users WHERE email=?', email)
+  } else
+    check(u && timingSafeEqual(key, u.key), 'Incorrect email or password.', 401)
+  const token = id()
+  run('DELETE FROM sessions WHERE expiry<? OR token=?', Date.now(), req.token)
+  run('INSERT INTO sessions VALUES(?,?,?)', token, u.id, Date.now() + 604800000)
+  res
+    .cookie('sid', token, {
+      httpOnly: true,
+      sameSite: 'strict',
+      maxAge: 604800000,
+    })
+    .json({})
 })
-app.get('/api/feed',(req,res)=>{
- const uid=req.user?.id||0
- const posts=all(`SELECT id,name,ward,kind,body,media,status,created,likes,uid IS NULL demo,uid IS ? mine FROM posts ORDER BY created DESC,id DESC`,uid)
- for(const p of posts){
-  p.likes+=get("SELECT count(*) n FROM marks WHERE pid=? AND action='like'",p.id).n
-  p.marks=all('SELECT action FROM marks WHERE pid=? AND uid=?',p.id,uid).map(m=>m.action)
-  p.comments=all('SELECT users.name,body FROM comments JOIN users ON users.id=uid WHERE pid=? ORDER BY comments.id',p.id)
- }
- res.json({user:req.user,posts})
-})
-app.get('/media/:file',(req,res)=>{
- if(!get('SELECT id FROM posts WHERE media=?','/media/'+req.params.file))return res.sendStatus(404)
- res.sendFile(req.params.file,{root:dir})
-})
-app.use('/api',(req,res,next)=>{check(req.user,'Sign in to continue.',401);next()})
-app.post('/api/logout',(req,res)=>{
- run('DELETE FROM sessions WHERE token=?',req.token)
- res.clearCookie('sid').json({})
-})
-const upload=multer({limits:{fileSize:30*1024*1024,files:1,fields:4,fieldSize:8192}})
-app.post('/api/posts',upload.single('media'),(req,res)=>{
- const {kind}=req.body,ward=field(req.body.ward,90),body=field(req.body.body,1500)
- check(['Cleanup','Idea','Discussion','Issue'].includes(kind))
- let media=null
- if(req.file){
-  const b=req.file.buffer
-  const ext=b.subarray(0,3).toString('hex')==='ffd8ff'?'jpg':
-   b.subarray(0,8).toString('hex')==='89504e470d0a1a0a'?'png':
-   b.subarray(4,8).toString()==='ftyp'&&req.file.mimetype==='video/mp4'?'mp4':
-   b.subarray(0,4).toString('hex')==='1a45dfa3'&&req.file.mimetype==='video/webm'?'webm':null
-  check(ext,'Choose a JPG, PNG, MP4 or WebM file.')
-  const file=id()+'.'+ext
-  writeFileSync(path.join(dir,file),b,{flag:'wx'})
-  media='/media/'+file
- }
- run('INSERT INTO posts VALUES(NULL,?,?,?,?,?,?,?,?,0)',req.user.id,req.user.name,ward,kind,body,media,kind==='Issue'?'Reported':'',Date.now())
- res.json({})
-})
-app.post('/api/posts/:pid',(req,res)=>{
- const {action,body}=req.body,uid=req.user.id
- const p=get('SELECT * FROM posts WHERE id=?',req.params.pid)
- check(p,'Post unavailable.',404)
- if(action==='comment')run('INSERT INTO comments VALUES(NULL,?,?,?)',p.id,uid,field(body,500))
- else if(['like','save','hide'].includes(action)){
-  if(!run('DELETE FROM marks WHERE pid=? AND uid=? AND action=?',p.id,uid,action).changes)
-   run('INSERT INTO marks VALUES(?,?,?)',p.id,uid,action)
- }else{
-  check(p.uid===uid,'Only the author can change this post.',403)
-  if(action==='delete'){
-   for(const table of ['marks','comments'])run('DELETE FROM '+table+' WHERE pid=?',p.id)
-   run('DELETE FROM posts WHERE id=?',p.id)
-   if(p.media)unlinkSync(path.join(dir,path.basename(p.media)))
-  }else{
-   check(action==='status'&&p.kind==='Issue'&&['Reported','In progress','Resolved'].includes(body))
-   run('UPDATE posts SET status=? WHERE id=?',body,p.id)
+app.get('/api/feed', (req, res) => {
+  const uid = req.user?.id || 0
+  const posts = all(
+    `SELECT id,name,ward,kind,body,media,status,created,likes,uid IS NULL demo,uid IS ? mine FROM posts ORDER BY created DESC,id DESC`,
+    uid,
+  )
+  for (const p of posts) {
+    Object.assign(
+      p,
+      get('SELECT category,description FROM details WHERE pid=?', p.id),
+    )
+    if (p.kind === 'Issue')
+      p.history = all(
+        'SELECT status,created,note FROM updates WHERE pid=? ORDER BY rowid',
+        p.id,
+      )
+    if (req.user?.moderator)
+      p.flags = all('SELECT reason FROM flags WHERE pid=?', p.id).map(
+        (f) => f.reason,
+      )
+    p.likes += get(
+      "SELECT count(*) n FROM marks WHERE pid=? AND action='like'",
+      p.id,
+    ).n
+    p.marks = all(
+      'SELECT action FROM marks WHERE pid=? AND uid=?',
+      p.id,
+      uid,
+    ).map((m) => m.action)
+    p.comments = all(
+      'SELECT comments.id,users.name,body,uid IS ? mine FROM comments JOIN users ON users.id=uid WHERE pid=? ORDER BY comments.id',
+      uid,
+      p.id,
+    )
   }
- }
- res.json({})
+  res.json({ user: req.user, posts })
 })
-app.use((err,req,res,next)=>res.status(err.status||400).json({error:err.explained?err.message:err instanceof multer.MulterError?'Upload one file up to 30 MB.':'Request failed. Check the form and try again.'}))
-const server=app.listen(Number(process.env.PORT??4317),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
+app.get('/media/:file', (req, res) => {
+  if (!get('SELECT id FROM posts WHERE media=?', '/media/' + req.params.file))
+    return res.sendStatus(404)
+  res.set('Cache-Control', 'no-store').sendFile(req.params.file, { root: dir })
+})
+app.use('/api', (req, res, next) => {
+  check(req.user, 'Sign in to continue.', 401)
+  next()
+})
+app.post('/api/profile', (req, res) => {
+  const name = field(req.body.name, 48),
+    ward = field(req.body.ward, 90)
+  run('UPDATE users SET name=?, ward=? WHERE id=?', name, ward, req.user.id)
+  run('UPDATE posts SET name=? WHERE uid=?', name, req.user.id)
+  res.json({})
+})
+app.post('/api/logout', (req, res) => {
+  run('DELETE FROM sessions WHERE token=?', req.token)
+  res.clearCookie('sid').json({})
+})
+const upload = multer({
+  limits: { fileSize: 30 * 1024 * 1024, files: 1, fields: 6, fieldSize: 8192 },
+})
+app.post('/api/posts', upload.single('media'), (req, res) => {
+  const { kind } = req.body,
+    ward = field(req.body.ward, 90),
+    body = field(req.body.body, 1500)
+  check(['Cleanup', 'Idea', 'Discussion', 'Issue'].includes(kind))
+  const category =
+    kind === 'Issue' ? field(req.body.category || 'Other', 60) : ''
+  const description = req.body.description
+    ? field(req.body.description, 180)
+    : ''
+  let media = null
+  if (req.file) {
+    const b = req.file.buffer
+    const ext =
+      b.subarray(0, 3).toString('hex') === 'ffd8ff'
+        ? 'jpg'
+        : b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+          ? 'png'
+          : b.subarray(4, 8).toString() === 'ftyp' &&
+              req.file.mimetype === 'video/mp4'
+            ? 'mp4'
+            : b.subarray(0, 4).toString('hex') === '1a45dfa3' &&
+                req.file.mimetype === 'video/webm'
+              ? 'webm'
+              : null
+    check(ext, 'Choose a JPG, PNG, MP4 or WebM file.')
+    const file = id() + '.' + ext
+    writeFileSync(path.join(dir, file), b, { flag: 'wx' })
+    media = '/media/' + file
+  }
+  const inserted = run(
+    'INSERT INTO posts VALUES(NULL,?,?,?,?,?,?,?,?,0)',
+    req.user.id,
+    req.user.name,
+    ward,
+    kind,
+    body,
+    media,
+    kind === 'Issue' ? 'Reported' : '',
+    Date.now(),
+  )
+  run(
+    'INSERT INTO details VALUES(?,?,?)',
+    inserted.lastInsertRowid,
+    category,
+    description,
+  )
+  res.json({})
+})
+app.post('/api/posts/:pid', (req, res) => {
+  const { action, body } = req.body,
+    uid = req.user.id
+  const p = get('SELECT * FROM posts WHERE id=?', req.params.pid)
+  check(p, 'Post unavailable.', 404)
+  if (action === 'comment')
+    run('INSERT INTO comments VALUES(NULL,?,?,?)', p.id, uid, field(body, 500))
+  else if (action === 'removeComment') {
+    const c = get(
+      'SELECT * FROM comments WHERE id=? AND pid=?',
+      req.body.commentId,
+      p.id,
+    )
+    check(
+      c && (c.uid === uid || req.user.moderator),
+      'You cannot remove this comment.',
+      403,
+    )
+    run('DELETE FROM comments WHERE id=?', c.id)
+  } else if (action === 'flag') {
+    run(
+      'INSERT OR REPLACE INTO flags VALUES(?,?,?)',
+      p.id,
+      uid,
+      field(body, 300),
+    )
+  } else if (action === 'dismiss') {
+    check(req.user.moderator, 'Moderator access required.', 403)
+    run('DELETE FROM flags WHERE pid=?', p.id)
+  } else if (['like', 'save', 'hide'].includes(action)) {
+    if (
+      !run(
+        'DELETE FROM marks WHERE pid=? AND uid=? AND action=?',
+        p.id,
+        uid,
+        action,
+      ).changes
+    )
+      run('INSERT INTO marks VALUES(?,?,?)', p.id, uid, action)
+  } else {
+    check(
+      p.uid === uid || (action === 'delete' && req.user.moderator),
+      'Only the author can change this post.',
+      403,
+    )
+    if (action === 'delete') {
+      for (const table of ['marks', 'comments', 'flags', 'details', 'updates'])
+        run('DELETE FROM ' + table + ' WHERE pid=?', p.id)
+      run('DELETE FROM posts WHERE id=?', p.id)
+      if (p.media?.startsWith('/media/'))
+        unlinkSync(path.join(dir, path.basename(p.media)))
+    } else {
+      check(
+        action === 'status' &&
+          p.kind === 'Issue' &&
+          ['Reported', 'In progress', 'Resolved'].includes(body),
+      )
+      const note = req.body.note ? field(req.body.note, 300) : ''
+      run('INSERT INTO updates VALUES(?,?,?,?)', p.id, body, Date.now(), note)
+      run('UPDATE posts SET status=? WHERE id=?', body, p.id)
+    }
+  }
+  res.json({})
+})
+app.use((err, req, res, next) =>
+  res
+    .status(err.status || 400)
+    .json({
+      error: err.explained
+        ? err.message
+        : err instanceof multer.MulterError
+          ? 'Upload one file up to 30 MB.'
+          : 'Request failed. Check the form and try again.',
+    }),
+)
+const server = app.listen(Number(process.env.PORT ?? 4317), '127.0.0.1', () =>
+  console.log('http://127.0.0.1:' + server.address().port),
+)
 export default server

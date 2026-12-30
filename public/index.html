@@ -1,40 +1,89 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="/icon.svg"><title>One Ward One Bin · Community</title>
-<link rel="stylesheet" href="/style.css">
-<script defer src="/icons.js"></script>
-<script defer src="/app.js"></script>
-</head>
-<body>
-<header><div class="bar">
-<button class="brand" data-view="Community" aria-label="One Ward One Bin home">
-<svg width="43" height="46" viewBox="0 0 44 46" fill="none" aria-hidden="true"><path d="M22 44S3 28 3 19A19 19 0 0 1 41 19C41 29 22 44 22 44Z" fill="#cbef83"/><path d="M12 24C8 12 24 14 31 8C32 25 25 31 16 27L26 15L12 29Z" fill="#124737"/></svg>
-<span>One Ward<br>One Bin</span></button>
-<label class="search"><i data-lucide="search"></i><input type="search" id="search" placeholder="Search posts, people or places" aria-label="Search posts, people or places"></label>
-<div class="account" id="account"></div>
-</div></header>
-<main>
-<nav id="nav" aria-label="Community navigation"></nav>
-<section>
-<div class="heading"><h1 id="title">Community</h1><button class="primary" data-do="post"><i data-lucide="plus"></i> Create post</button></div>
-<div class="tabs" id="tabs"></div>
-<div id="feed" aria-live="polite"></div>
-</section>
-<aside>
-<div class="banner">
-<div class="eyebrow">KERALA COMMUNITY</div>
-<h2>Cleaner wards<br>start with us.</h2>
-<p>Spot waste in your area?<br>Let your neighbours know.</p>
-<button class="deep" data-do="report"><i data-lucide="flag"></i> Report an issue</button>
-</div>
-<div class="card side"><h3>Community pulse <i data-lucide="activity"></i></h3><div id="stats"></div><small>Local preview · Includes sample posts</small></div>
-<div class="card side"><h3>Explore topics</h3><div id="topics"></div></div>
-<button class="quiet" data-do="about">About this pilot</button>
-</aside>
-</main>
-<dialog id="modal"></dialog>
-<div role="status" id="notice" hidden></div>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/icon.svg" />
+    <title>One Ward One Bin · Community</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/icons.js"></script>
+    <script defer src="/language.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <button
+          class="brand"
+          data-view="Community"
+          aria-label="One Ward One Bin home"
+        >
+          <svg
+            width="43"
+            height="46"
+            viewBox="0 0 44 46"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M22 44S3 28 3 19A19 19 0 0 1 41 19C41 29 22 44 22 44Z"
+              fill="#cbef83"
+            />
+            <path
+              d="M12 24C8 12 24 14 31 8C32 25 25 31 16 27L26 15L12 29Z"
+              fill="#124737"
+            />
+          </svg>
+          <span>One Ward<br />One Bin</span>
+        </button>
+        <label class="search"
+          ><i data-lucide="search"></i
+          ><input
+            type="search"
+            id="search"
+            placeholder="Search posts, people or places"
+            aria-label="Search posts, people or places"
+        /></label>
+        <div class="tools">
+          <button id="language" aria-label="English / മലയാളം">മലയാളം</button>
+          <div class="account" id="account"></div>
+        </div>
+      </div>
+    </header>
+    <main>
+      <nav id="nav" aria-label="Community navigation"></nav>
+      <section>
+        <div class="heading">
+          <h1 id="title">Community</h1>
+          <button class="primary" data-do="post">
+            <i data-lucide="plus"></i> Create post
+          </button>
+        </div>
+        <div class="tabs" id="tabs"></div>
+        <div id="feed" aria-live="polite"></div>
+      </section>
+      <aside>
+        <div class="banner">
+          <div class="eyebrow">KERALA COMMUNITY</div>
+          <h2>Cleaner wards<br />start with us.</h2>
+          <p>Spot waste in your area?<br />Let your neighbours know.</p>
+          <button class="deep" data-do="report">
+            <i data-lucide="flag"></i> Report an issue
+          </button>
+        </div>
+        <div class="card side">
+          <h3>Community pulse <i data-lucide="activity"></i></h3>
+          <div id="stats"></div>
+          <small>Local preview · Includes sample posts</small>
+        </div>
+        <div class="card side">
+          <h3>Explore topics</h3>
+          <div id="topics"></div>
+        </div>
+        <button class="quiet" data-do="about">About this pilot</button>
+      </aside>
+    </main>
+    <dialog id="modal"></dialog>
+    <div role="status" id="notice" hidden></div>
+  </body>
+</html>

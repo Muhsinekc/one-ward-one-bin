@@ -1,68 +1,134 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-process.env.DATA_DIR=mkdtempSync(join(tmpdir(),'owob-'))
-process.env.PORT='0'
-const {default:server}=await import('./server.js')
-if(!server.listening)await new Promise(resolve=>server.once('listening',resolve))
-const url='http://127.0.0.1:'+server.address().port
-const auth={name:'Resident',email:'a@example.test',password:'unique-test-only',ward:'North',register:true}
-const post=(route,body,cookie='',origin=url)=>fetch(url+'/api/'+route,{
- method:'POST',headers:{cookie,origin,...(body instanceof FormData?{}:{'Content-Type':'application/json'})},
- body:body instanceof FormData?body:JSON.stringify(body)
-})
-const feed=async cookie=>(await fetch(url+'/api/feed',{headers:{cookie}})).json()
-const session=async data=>{
- const res=await post('auth',data)
- assert.equal(res.status,200)
- return res.headers.get('set-cookie').split(';')[0]
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'owob-'))
+process.env.PORT = '0'
+process.env.MODERATOR_ID = '3'
+const { default: server } = await import('./server.js')
+if (!server.listening)
+  await new Promise((resolve) => server.once('listening', resolve))
+const url = 'http://127.0.0.1:' + server.address().port
+const auth = {
+  name: 'Resident',
+  email: 'a@example.test',
+  password: 'unique-test-only',
+  ward: 'North',
+  register: true,
 }
-test('Local service',async t=>{
- t.after(()=>server.close())
- const a=await session(auth)
- const b=await session({...auth,email:'b@example.test'})
- await t.test('session, origin and credential checks',async()=>{
-  assert.equal((await post('auth',auth,'','https://example.test')).status,403)
-  assert.equal((await post('auth',{...auth,register:false,password:'incorrect'})).status,401)
-  assert.equal((await post('posts',{})).status,401)
-  assert.equal((await feed(a)).user.name,auth.name)
-  assert.equal((await feed('')).user,null)
- })
- const data=new FormData()
- data.set('kind','Issue')
- data.set('body','Broken bin')
- data.set('ward','North')
- await t.test('file validation and publication',async()=>{
-  data.set('media',new Blob(['invalid'],{type:'image/png'}),'image.png')
-  assert.equal((await post('posts',data,a)).status,400)
-  data.set('media',new Blob([readFileSync('public/cleanup.png')],{type:'image/png'}),'test.png')
-  assert.equal((await post('posts',data,a)).status,200)
- })
- const p=(await feed(a)).posts[0]
- const route='posts/'+p.id
- await t.test('only author can change an issue or remove its media',async()=>{
-  assert.equal(p.status,'Reported')
-  assert.equal((await fetch(url+p.media)).status,200)
-  assert.equal((await post(route,{action:'delete'},b)).status,403)
-  const update={action:'status',body:'Resolved'}
-  assert.equal((await post(route,update,b)).status,403)
-  assert.equal((await post(route,update,a)).status,200)
-  assert.equal((await feed(b)).posts[0].status,'Resolved')
- })
- await t.test('comments are shared and bookmarks private',async()=>{
-  await post(route,{action:'save'},b)
-  await post(route,{action:'comment',body:'Thank you'},b)
-  assert.deepEqual((await feed(a)).posts[0].marks,[])
-  assert.deepEqual((await feed(b)).posts[0].marks,['save'])
-  assert.equal((await feed(a)).posts[0].comments[0].body,'Thank you')
- })
- await t.test('deletion and sign out',async()=>{
-  assert.equal((await post(route,{action:'delete'},a)).status,200)
-  assert.equal((await fetch(url+p.media)).status,404)
-  await post('logout',{},a)
-  assert.equal((await feed(a)).user,null)
-  assert.ok((await feed(await session({...auth,register:false}))).user)
- })
+const post = (route, body, cookie = '', origin = url) =>
+  fetch(url + '/api/' + route, {
+    method: 'POST',
+    headers: {
+      cookie,
+      origin,
+      ...(body instanceof FormData
+        ? {}
+        : { 'Content-Type': 'application/json' }),
+    },
+    body: body instanceof FormData ? body : JSON.stringify(body),
+  })
+const feed = async (cookie) =>
+  (await fetch(url + '/api/feed', { headers: { cookie } })).json()
+const session = async (data) => {
+  const res = await post('auth', data)
+  assert.equal(res.status, 200)
+  return res.headers.get('set-cookie').split(';')[0]
+}
+test('Local service', async (t) => {
+  t.after(() => server.close())
+  const a = await session(auth)
+  const b = await session({ ...auth, email: 'b@example.test' })
+  await t.test('session, origin and credential checks', async () => {
+    assert.equal(
+      (await post('auth', auth, '', 'https://example.test')).status,
+      403,
+    )
+    assert.equal(
+      (await post('auth', { ...auth, register: false, password: 'incorrect' }))
+        .status,
+      401,
+    )
+    assert.equal((await post('posts', {})).status, 401)
+    assert.equal((await feed(a)).user.name, auth.name)
+    assert.equal((await feed('')).user, null)
+  })
+  const data = new FormData()
+  data.set('kind', 'Issue')
+  data.set('category', 'Damaged bin')
+  data.set('description', 'Crack in the lid')
+  data.set('body', 'Broken bin')
+  data.set('ward', 'North')
+  await t.test('file validation and publication', async () => {
+    data.set('media', new Blob(['invalid'], { type: 'image/png' }), 'image.png')
+    assert.equal((await post('posts', data, a)).status, 400)
+    data.set(
+      'media',
+      new Blob([readFileSync('public/cleanup.png')], { type: 'image/png' }),
+      'test.png',
+    )
+    assert.equal((await post('posts', data, a)).status, 200)
+  })
+  const p = (await feed(a)).posts[0]
+  const route = 'posts/' + p.id
+  await t.test(
+    'only author can change an issue or remove its media',
+    async () => {
+      assert.equal(p.status, 'Reported')
+      assert.equal(p.description, 'Crack in the lid')
+      assert.equal(p.category, 'Damaged bin')
+      assert.equal((await fetch(url + p.media)).status, 200)
+      assert.equal((await post(route, { action: 'delete' }, b)).status, 403)
+      const update = {
+        action: 'status',
+        body: 'Resolved',
+        note: 'New lid installed',
+      }
+      assert.equal((await post(route, update, b)).status, 403)
+      assert.equal((await post(route, update, a)).status, 200)
+      assert.equal((await feed(b)).posts[0].status, 'Resolved')
+      assert.equal(
+        (await feed(b)).posts[0].history[0].note,
+        'New lid installed',
+      )
+    },
+  )
+  await t.test('comments are shared and bookmarks private', async () => {
+    await post(route, { action: 'save' }, b)
+    await post(route, { action: 'comment', body: 'Thank you' }, b)
+    assert.deepEqual((await feed(a)).posts[0].marks, [])
+    assert.deepEqual((await feed(b)).posts[0].marks, ['save'])
+    assert.equal((await feed(a)).posts[0].comments[0].body, 'Thank you')
+  })
+  await t.test(
+    'only configured moderators can see flags and dismiss them',
+    async () => {
+      const mod = await session({ ...auth, email: 'moderator@example.test' })
+      await post(route, { action: 'flag', body: 'Check the photo' }, b)
+      assert.equal((await feed(a)).posts[0].flags, undefined)
+      assert.equal((await feed('')).posts[0].flags, undefined)
+      assert.deepEqual((await feed(mod)).posts[0].flags, ['Check the photo'])
+      assert.equal((await post(route, { action: 'dismiss' }, a)).status, 403)
+      assert.equal((await post(route, { action: 'dismiss' }, mod)).status, 200)
+      assert.deepEqual((await feed(mod)).posts[0].flags, [])
+      const commentId = (await feed(mod)).posts[0].comments[0].id
+      assert.equal(
+        (await post(route, { action: 'removeComment', commentId }, a)).status,
+        403,
+      )
+      assert.equal(
+        (await post(route, { action: 'removeComment', commentId }, mod)).status,
+        200,
+      )
+      assert.equal((await feed(b)).posts[0].comments.length, 0)
+    },
+  )
+  await t.test('deletion and sign out', async () => {
+    assert.equal((await post(route, { action: 'delete' }, a)).status, 200)
+    assert.equal((await fetch(url + p.media)).status, 404)
+    await post('logout', {}, a)
+    assert.equal((await feed(a)).user, null)
+    assert.ok((await feed(await session({ ...auth, register: false }))).user)
+  })
 })
