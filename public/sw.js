@@ -32,7 +32,10 @@ self.addEventListener('install', (event) =>
   event.waitUntil(
     caches
       .open(cacheName)
-      .then((cache) => cache.addAll(shell))
+      .then(async (cache) => {
+        await cache.addAll(shell.filter((file) => file !== 'icons.js'))
+        await cache.add('icons.js').catch(() => {})
+      })
       .then(() => self.skipWaiting()),
   ),
 )
@@ -47,7 +50,8 @@ self.addEventListener('fetch', (event) => {
       const cache = await caches.open(cacheName)
       try {
         const res = await fetch(req)
-        if (res.ok) await cache.put(req, res.clone())
+        if (res.status >= 500) return (await cache.match(req)) || res
+        if (res.ok) await cache.put(req, res.clone()).catch(() => {})
         return res
       } catch {
         return (await cache.match(req)) || Response.error()

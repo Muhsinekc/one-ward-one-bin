@@ -70,7 +70,10 @@ const paths = [
     ),
   ],
 ]
-const icon = (n) => '<i data-lucide="' + n + '"></i>'
+const icon = (n) =>
+  !window.lucide
+    ? { x: '×', play: '▶', pause: 'Ⅱ' }[n] || ''
+    : '<i data-lucide="' + n + '"></i>'
 const bin = (p, i) =>
   `<button class="bin" data-stream="${i}" aria-pressed="false"><svg viewBox="0 0 70 88" aria-hidden="true"><ellipse cx="35" cy="81" rx="30" ry="4" fill="#234f3f" opacity=".13"/><path fill="${p[2]}" d="M8 22H62L56 76H15Z"/><path fill="${p[1]}" d="M8 22H53L49 74H15Z"/><path stroke="white" stroke-opacity=".25" stroke-width="3" d="M16 27L20 65"/><circle cx="21" cy="76" r="6" fill="#213e37"/><circle cx="51" cy="76" r="6" fill="#213e37"/><g class="lid"><path fill="${p[2]}" d="M21 13V6H48V13H43V10H26V13Z"/><rect x="4" y="13" width="62" height="10" rx="3" fill="${p[2]}"/><rect x="4" y="12" width="51" height="7" rx="3" fill="${p[1]}"/></g></svg>${icon(p[3])}<span>${p[0]}</span></button>`
 const hero = document.querySelector('#journey')
@@ -164,7 +167,7 @@ function draw() {
       if (step === 3) stop()
       draw()
     }, 4400)
-  window.lucide.createIcons({ root: trip })
+  window.lucide?.createIcons({ root: trip })
 }
 function start() {
   stop()

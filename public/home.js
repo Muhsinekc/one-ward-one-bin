@@ -190,4 +190,4 @@ document.querySelector('#journey').addEventListener('click', (e) => {
   if (input) input.value = 'Missed waste pickup near '
 })
 await import('./journey.js')
-window.lucide.createIcons()
+window.lucide?.createIcons()
