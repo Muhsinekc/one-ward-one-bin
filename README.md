@@ -56,6 +56,15 @@ npm start
 
 Only set this after verifying the account in the current database. The queue is local. It sends no emails or external notifications. On a phone, find it under **Menu**.
 
+## Community tools
+
+- **Videos** opens a scrolling player for uploaded MP4 and WebM clips. Playback starts muted unless reduced motion is enabled. Browser codec support varies.
+- **Kerala map** filters resident reports by self-selected district and status. Positions are schematic. Unspecified includes historic posts with no district. Counts do not represent verified waste volumes.
+- **Before & after** shows paired pictures. An issue author can add or remove an after photo on a report with a JPG or PNG. Drag the divider to compare. Only publish non-sensitive, permissioned photos.
+- Select a resident's name to view their posts and follow or unfollow them. Sample accounts cannot be followed.
+- **Notifications** shows the latest 50 events for your account. New followers, their posts when you follow them, comments on your posts and changes to issues you saved or confirmed appear here. Open or refresh the inbox to update. These are in-app notices only.
+- On a phone, open **Menu** for additional sections. Each server has its own community.
+
 ## Working with reports
 
 Open **Issue tracker** to filter by status, locality and category. Select **Hide samples** to see resident posts only. Sort by age or independent confirmations. Confirmation counts reflect user reports and do not measure urgency or establish official verification.

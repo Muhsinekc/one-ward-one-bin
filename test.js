@@ -63,6 +63,7 @@ test('Local service', async (t) => {
   data.set('description', 'Crack in the lid')
   data.set('body', 'Broken bin')
   data.set('ward', 'North')
+  data.set('district', 'Kannur')
   await t.test('file validation and publication', async () => {
     data.set('media', new Blob(['invalid'], { type: 'image/png' }), 'image.png')
     assert.equal((await post('posts', data, a)).status, 400)
@@ -75,6 +76,36 @@ test('Local service', async (t) => {
   })
   const p = (await feed(a)).posts[0]
   const route = 'posts/' + p.id
+  await t.test('district and author-only after photos', async () => {
+    assert.equal(p.district, 'Kannur')
+    const form = new FormData()
+    form.set('after', data.get('media'))
+    assert.equal((await post(route + '/after', form, b)).status, 403)
+    assert.equal((await post(route + '/after', form, a)).status, 200)
+    const photo = (await feed(b)).posts[0].after.photo
+    assert.equal((await fetch(url + photo)).status, 200)
+    assert.equal((await post(route, { action: 'removeAfter' }, b)).status, 403)
+    assert.equal((await post(route, { action: 'removeAfter' }, a)).status, 200)
+    assert.equal((await fetch(url + photo)).status, 404)
+  })
+  await t.test(
+    'following, notifications and read state are account specific',
+    async () => {
+      const request = { target: p.author, follow: true }
+      assert.equal((await post('follow', request, a)).status, 400)
+      await post('follow', request, b)
+      await post('follow', request, b)
+      assert.equal((await feed(b)).subscriptions.length, 1)
+      assert.equal((await feed(b)).alerts.length, 0)
+      const inbox = (await feed(a)).alerts
+      assert.equal(inbox.length, 1)
+      assert.equal(inbox[0].event, 'follow')
+      await post('read', { through: inbox[0].id }, a)
+      assert.equal((await feed(a)).alerts[0].seen, 1)
+      await post('follow', { ...request, follow: false }, b)
+      assert.equal((await feed(b)).subscriptions.length, 0)
+    },
+  )
   await t.test(
     'independent resident confirmations are reversible and private',
     async () => {

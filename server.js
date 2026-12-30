@@ -1,3 +1,4 @@
+import { districts } from './public/districts.js'
 import express from 'express'
 import multer from 'multer'
 import { DatabaseSync } from 'node:sqlite'
@@ -23,6 +24,11 @@ CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY,pid INTEGER,uid INTEG
 CREATE TABLE IF NOT EXISTS flags(pid INTEGER,uid INTEGER,reason TEXT,PRIMARY KEY(pid,uid));
 CREATE TABLE IF NOT EXISTS details(pid INTEGER PRIMARY KEY,category TEXT,description TEXT);
 CREATE TABLE IF NOT EXISTS updates(pid INTEGER,status TEXT,created INTEGER,note TEXT);
+CREATE TABLE IF NOT EXISTS follows(uid INTEGER,target INTEGER,PRIMARY KEY(uid,target));
+CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT,recipient INTEGER,actor INTEGER,pid INTEGER,event TEXT,created INTEGER,seen INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS inbox ON activity(recipient,id);
+CREATE TABLE IF NOT EXISTS locations(pid INTEGER PRIMARY KEY,district TEXT);
+CREATE TABLE IF NOT EXISTS comparisons(pid INTEGER PRIMARY KEY,photo TEXT UNIQUE,created INTEGER);
 CREATE TABLE IF NOT EXISTS marks(pid INTEGER,uid INTEGER,action TEXT,PRIMARY KEY(pid,uid,action));
 `)
 if (
@@ -192,7 +198,7 @@ app.post('/api/auth', async (req, res) => {
 app.get('/api/feed', (req, res) => {
   const uid = req.user?.id || 0
   const posts = all(
-    `SELECT id,name,ward,kind,body,media,status,created,likes,uid IS NULL demo,uid IS ? mine FROM posts ORDER BY created DESC,id DESC`,
+    `SELECT id,uid AS author,name,ward,kind,body,media,status,created,likes,uid IS NULL demo,uid IS ? mine FROM posts ORDER BY created DESC,id DESC`,
     uid,
   )
   for (const p of posts) {
@@ -214,6 +220,15 @@ app.get('/api/feed', (req, res) => {
         "SELECT count(*) n FROM marks WHERE pid=? AND action='confirmIssue'",
         p.id,
       ).n
+    p.district =
+      get('SELECT district FROM locations WHERE pid=?', p.id)?.district || ''
+    p.after =
+      get('SELECT photo,created FROM comparisons WHERE pid=?', p.id) || null
+    p.following = !!get(
+      'SELECT 1 FROM follows WHERE uid=? AND target=?',
+      uid,
+      p.author,
+    )
     p.likes += get(
       "SELECT count(*) n FROM marks WHERE pid=? AND action='like'",
       p.id,
@@ -229,16 +244,70 @@ app.get('/api/feed', (req, res) => {
       p.id,
     )
   }
-  res.json({ user: req.user, posts })
+  const alerts = uid
+    ? all(
+        'SELECT a.id,a.pid,a.event,a.created,a.seen,u.name FROM activity a JOIN users u ON u.id=a.actor WHERE a.recipient=? ORDER BY a.id DESC LIMIT 50',
+        uid,
+      )
+    : []
+  const subscriptions = uid
+    ? all(
+        'SELECT id,name FROM users JOIN follows ON target=id WHERE uid=?',
+        uid,
+      )
+    : []
+  res.json({ user: req.user, posts, alerts, subscriptions })
 })
 app.get('/media/:file', (req, res) => {
-  if (!get('SELECT id FROM posts WHERE media=?', '/media/' + req.params.file))
+  if (
+    !get(
+      'SELECT id FROM posts WHERE media=? UNION SELECT pid FROM comparisons WHERE photo=?',
+      '/media/' + req.params.file,
+      '/media/' + req.params.file,
+    )
+  )
     return res.sendStatus(404)
   res.set('Cache-Control', 'no-store').sendFile(req.params.file, { root: dir })
 })
 app.use('/api', (req, res, next) => {
   check(req.user, 'Sign in to continue.', 401)
   next()
+})
+function notify(recipient, actor, pid, event) {
+  if (recipient && recipient !== actor)
+    run(
+      'INSERT INTO activity(recipient,actor,pid,event,created) VALUES(?,?,?,?,?)',
+      recipient,
+      actor,
+      pid,
+      event,
+      Date.now(),
+    )
+}
+app.post('/api/read', (req, res) => {
+  check(Number.isSafeInteger(req.body.through))
+  run(
+    'UPDATE activity SET seen=1 WHERE recipient=? AND id<=?',
+    req.user.id,
+    req.body.through,
+  )
+  res.json({})
+})
+app.post('/api/follow', (req, res) => {
+  const target = req.body.target,
+    uid = req.user.id
+  check(
+    Number.isSafeInteger(target) &&
+      target !== uid &&
+      get('SELECT id FROM users WHERE id=?', target),
+  )
+  if (req.body.follow === true) {
+    if (run('INSERT OR IGNORE INTO follows VALUES(?,?)', uid, target).changes)
+      notify(target, uid, null, 'follow')
+  } else if (req.body.follow === false)
+    run('DELETE FROM follows WHERE uid=? AND target=?', uid, target)
+  else check(false)
+  res.json({})
 })
 app.post('/api/profile', (req, res) => {
   const name = field(req.body.name, 48),
@@ -252,7 +321,7 @@ app.post('/api/logout', (req, res) => {
   res.clearCookie('sid').json({})
 })
 const upload = multer({
-  limits: { fileSize: 30 * 1024 * 1024, files: 1, fields: 6, fieldSize: 8192 },
+  limits: { fileSize: 30 * 1024 * 1024, files: 1, fields: 7, fieldSize: 8192 },
 })
 app.post('/api/posts', upload.single('media'), (req, res) => {
   const { kind } = req.body,
@@ -264,6 +333,11 @@ app.post('/api/posts', upload.single('media'), (req, res) => {
   const description = req.body.description
     ? field(req.body.description, 180)
     : ''
+  const district = req.body.district ? field(req.body.district, 32) : ''
+  check(
+    !district || districts.some(([name]) => name === district),
+    'Select a Kerala district.',
+  )
   let media = null
   if (req.file) {
     const b = req.file.buffer
@@ -301,6 +375,41 @@ app.post('/api/posts', upload.single('media'), (req, res) => {
     category,
     description,
   )
+  run('INSERT INTO locations VALUES(?,?)', inserted.lastInsertRowid, district)
+  for (const f of all('SELECT uid FROM follows WHERE target=?', req.user.id))
+    notify(f.uid, req.user.id, inserted.lastInsertRowid, 'post')
+  res.json({})
+})
+app.post('/api/posts/:pid/after', upload.single('after'), (req, res) => {
+  const p = get('SELECT * FROM posts WHERE id=?', req.params.pid)
+  check(
+    p &&
+      p.uid === req.user.id &&
+      p.kind === 'Issue' &&
+      /\.(jpg|png)$/.test(p.media),
+    'An original issue photo owned by you is required.',
+    403,
+  )
+  check(
+    !get('SELECT pid FROM comparisons WHERE pid=?', p.id),
+    'An after photo already exists.',
+  )
+  const b = req.file?.buffer
+  const ext =
+    b?.subarray(0, 3).toString('hex') === 'ffd8ff'
+      ? 'jpg'
+      : b?.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+        ? 'png'
+        : null
+  check(ext, 'Select a JPG or PNG photo.')
+  const file = id() + '.' + ext
+  writeFileSync(path.join(dir, file), b, { flag: 'wx' })
+  run(
+    'INSERT INTO comparisons VALUES(?,?,?)',
+    p.id,
+    '/media/' + file,
+    Date.now(),
+  )
   res.json({})
 })
 app.post('/api/posts/:pid', (req, res) => {
@@ -308,9 +417,17 @@ app.post('/api/posts/:pid', (req, res) => {
     uid = req.user.id
   const p = get('SELECT * FROM posts WHERE id=?', req.params.pid)
   check(p, 'Post unavailable.', 404)
-  if (action === 'comment')
+  if (action === 'removeAfter') {
+    check(p.uid === uid, 'Only the author may remove this photo.', 403)
+    const item = get('SELECT photo FROM comparisons WHERE pid=?', p.id)
+    check(item)
+    run('DELETE FROM comparisons WHERE pid=?', p.id)
+    unlinkSync(path.join(dir, path.basename(item.photo)))
+  } else if (action === 'comment') {
+    field(body, 500)
+    notify(p.uid, uid, p.id, 'comment')
     run('INSERT INTO comments VALUES(NULL,?,?,?)', p.id, uid, field(body, 500))
-  else if (action === 'removeComment') {
+  } else if (action === 'removeComment') {
     const c = get(
       'SELECT * FROM comments WHERE id=? AND pid=?',
       req.body.commentId,
@@ -357,7 +474,18 @@ app.post('/api/posts/:pid', (req, res) => {
       403,
     )
     if (action === 'delete') {
-      for (const table of ['marks', 'comments', 'flags', 'details', 'updates'])
+      const after = get('SELECT photo FROM comparisons WHERE pid=?', p.id)
+      if (after) unlinkSync(path.join(dir, path.basename(after.photo)))
+      for (const table of [
+        'activity',
+        'comparisons',
+        'locations',
+        'marks',
+        'comments',
+        'flags',
+        'details',
+        'updates',
+      ])
         run('DELETE FROM ' + table + ' WHERE pid=?', p.id)
       run('DELETE FROM posts WHERE id=?', p.id)
       if (p.media?.startsWith('/media/'))
@@ -371,6 +499,11 @@ app.post('/api/posts/:pid', (req, res) => {
       const note = req.body.note ? field(req.body.note, 300) : ''
       run('INSERT INTO updates VALUES(?,?,?,?)', p.id, body, Date.now(), note)
       run('UPDATE posts SET status=? WHERE id=?', body, p.id)
+      for (const watcher of all(
+        "SELECT DISTINCT uid FROM marks WHERE pid=? AND action IN ('confirmIssue','save')",
+        p.id,
+      ))
+        notify(watcher.uid, uid, p.id, 'status')
       if (body === 'Resolved')
         run("DELETE FROM marks WHERE pid=? AND action='confirmIssue'", p.id)
     }

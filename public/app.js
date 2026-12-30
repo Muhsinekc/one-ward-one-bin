@@ -17,6 +17,11 @@ const avatar = (name) =>
       .toUpperCase(),
   ) +
   '</span>'
+import { districts, districtMap, comparison, watchVideo } from './features.js'
+let region = '*',
+  alerts = [],
+  subscriptions = [],
+  resident = null
 const modal = $('#modal')
 const kinds = {
   Cleanup: 'leaf',
@@ -30,6 +35,10 @@ const views = {
   'Issue tracker': 'flag',
   Saved: 'bookmark',
   'My posts': 'user-round',
+  'Kerala map': 'map',
+  'Before & after': 'images',
+  Following: 'users',
+  Notifications: 'bell',
   Hidden: 'eye-off',
 }
 modal.addEventListener('close', () => {
@@ -66,6 +75,8 @@ function notice(msg) {
 }
 async function refresh() {
   const data = await api('feed')
+  alerts = data.alerts || []
+  subscriptions = data.subscriptions || []
   posts = data.posts
   user = data.user
   render()
@@ -93,16 +104,17 @@ function article(p) {
   const marked = (a) => (p.marks.includes(a) ? 'picked' : '')
   return `<article class="card" id="post-${p.id}" data-id="${p.id}">
  <div class="line"><div class="author">${avatar(p.name)}
- <div><strong>${esc(p.name)}</strong><div class="meta">${icon('map-pin')}${esc(p.ward)} · ${time(p.created)}${p.demo ? ' · Sample' : ''}</div></div></div>
+ <div>${p.author ? `<button class="authorName" data-do="resident">${esc(p.name)}</button>` : '<strong>' + esc(p.name) + '</strong>'}<div class="meta">${icon('map-pin')}${esc(p.ward)}${p.district ? ' · ' + esc(p.district) : ''} · ${time(p.created)}${p.demo ? ' · Sample' : ''}</div></div></div>
  <div class="row"><span class="badge ${p.kind}">${icon(kinds[p.kind])}${p.kind}</span>
  <button data-do="more" aria-label="Post options">${icon('ellipsis')}</button></div></div>
  <p>${esc(p.body)}</p>
- ${media(p)}
+ ${p.after ? comparison(p, esc) : media(p)}
+ ${p.mine && p.status && /\.(png|jpg)$/.test(p.media) ? `<button class="quiet" data-do="after">${icon('images')}${p.after ? 'Remove after photo' : 'Add after photo'}</button>` : ''}
  ${p.description ? '<small>' + esc(p.description) + '</small>' : ''}
  ${p.category ? '<div class="meta">' + icon('tag') + esc(p.category) + '</div>' : ''}
  ${p.flags?.length ? `<div class="review"><b>Flagged for review</b>${p.flags.map((f) => '<p>' + esc(f) + '</p>').join('')}<button data-do="dismiss">Dismiss flags</button></div>` : ''}
  ${p.status ? `<div class="line"><p class="meta">Resident update · ${p.status}</p>${p.mine ? '<button class="quiet" data-do="status">Update status</button>' : ''}</div>` : ''}
- ${p.status && !p.demo && p.status !== 'Resolved' ? `<div class="confirmations"><span>${icon('users')}${p.confirmations ?? 0} ${ml ? 'സ്ഥിരീകരണങ്ങൾ' : p.confirmations===1?'resident confirmation':'resident confirmations'}</span>${p.mine ? '' : `<button class="quiet ${marked('confirmIssue')}" data-do="confirmIssue" aria-pressed="${!!marked('confirmIssue')}">${marked('confirmIssue') ? (ml ? 'പിൻവലിക്കുക' : 'Withdraw confirmation') : ml ? 'ഞാനും കണ്ടു' : 'I saw this too'}</button>`}</div>` : ''}
+ ${p.status && !p.demo && p.status !== 'Resolved' ? `<div class="confirmations"><span>${icon('users')}${p.confirmations ?? 0} ${ml ? 'സ്ഥിരീകരണങ്ങൾ' : p.confirmations === 1 ? 'resident confirmation' : 'resident confirmations'}</span>${p.mine ? '' : `<button class="quiet ${marked('confirmIssue')}" data-do="confirmIssue" aria-pressed="${!!marked('confirmIssue')}">${marked('confirmIssue') ? (ml ? 'പിൻവലിക്കുക' : 'Withdraw confirmation') : ml ? 'ഞാനും കണ്ടു' : 'I saw this too'}</button>`}</div>` : ''}
  ${p.status && p.history?.at(-1)?.note ? `<p class="latest"><b>${ml ? 'പുതിയ വിവരം' : 'Latest update'}</b> · ${esc(p.history.at(-1).note)}</p>` : ''}
  ${p.history?.length ? `<details><summary>Issue history</summary><ol><li>Reported · ${time(p.created)}</li>${p.history.map((h) => '<li>' + esc(h.status) + ' · ' + time(h.created) + '<br>' + esc(h.note) + '</li>').join('')}</ol></details>` : ''}
  <div class="actions">
@@ -208,10 +220,10 @@ function render() {
     icon('info') +
     'About the pilot</button><small>One Ward One Bin<br>Kerala · Local preview</small>'
   $('#title').textContent = view
-  const tabs =
-    view === 'Issue tracker'
-      ? ['All posts', 'Reported', 'In progress', 'Resolved']
-      : ['All posts', 'Videos', 'Cleanup', 'Issue', 'Idea', 'Discussion']
+  $('#tabs').hidden = ['Notifications', 'Before & after'].includes(view)
+  const tabs = ['Issue tracker', 'Kerala map'].includes(view)
+    ? ['All posts', 'Reported', 'In progress', 'Resolved']
+    : ['All posts', 'Videos', 'Cleanup', 'Issue', 'Idea', 'Discussion']
   $('#tabs').innerHTML = tabs
     .map(
       (t) =>
@@ -223,10 +235,21 @@ function render() {
     view === 'Review queue'
       ? posts
       : posts.filter((p) => p.marks.includes('hide') === (view === 'Hidden'))
+  const unread = alerts.filter((a) => !a.seen).length
+  if (unread)
+    for (const el of document.querySelectorAll(
+      'nav [data-view="Notifications"],nav .moreNav',
+    ))
+      el.insertAdjacentHTML('beforeend', '<b class="unread">' + unread + '</b>')
   let found = visible.filter(
     (p) =>
       ({
         'Review queue': p.flags?.length,
+        'Kerala map': !!p.status,
+        'Before & after': !!p.after,
+        Following: p.following,
+        Resident: p.author === resident,
+        Notifications: false,
         Community: true,
         'Issue tracker': p.kind === 'Issue',
         'My posts': p.mine,
@@ -238,12 +261,84 @@ function render() {
         tab === p.kind ||
         tab === p.status ||
         (tab === 'Videos' && /\.(webm|mp4)$/.test(p.media))) &&
-      [p.body, p.name, p.ward, p.kind, p.category, p.description]
+      [p.body, p.name, p.ward, p.kind, p.category, p.description, p.district]
         .join(' ')
         .toLowerCase()
         .includes(q),
   )
   found = filterIssues(visible, found)
+  const extra = $('#extra')
+  extra.innerHTML = ''
+  if (view === 'Kerala map') {
+    extra.innerHTML = districtMap(found, region)
+    if (region !== '*') found = found.filter((p) => p.district === region)
+  }
+  if (view === 'Following') {
+    extra.innerHTML =
+      '<div class="card side"><h3>Following · ' +
+      subscriptions.length +
+      '</h3>' +
+      (subscriptions
+        .map(
+          (u) =>
+            '<div class="line"><button data-do="person" data-person="' +
+            u.id +
+            '">' +
+            esc(u.name) +
+            '</button><button class="quiet" data-do="unfollow" data-person="' +
+            u.id +
+            '">Unfollow</button></div>',
+        )
+        .join('') || 'Choose a resident’s name on a post to follow them.') +
+      '</div>'
+  }
+  if (view === 'Resident') {
+    const author = posts.find((p) => p.author === resident)
+    const member = subscriptions.find((u) => u.id === resident)
+    extra.innerHTML =
+      '<div class="card side"><h2>' +
+      esc(author?.name || member?.name || 'Resident') +
+      '</h2><p>' +
+      found.length +
+      ' visible posts</p>' +
+      (user?.id === resident
+        ? ''
+        : '<button class="primary" data-person="' +
+          resident +
+          '" data-do="' +
+          (member ? 'unfollow' : 'follow') +
+          '">' +
+          (member ? 'Unfollow' : 'Follow') +
+          '</button>') +
+      '</div>'
+  }
+  if (view === 'Notifications') {
+    const events = {
+      follow: 'followed you',
+      post: 'published a post',
+      comment: 'commented on your post',
+      status: 'updated an issue you track',
+    }
+    extra.innerHTML =
+      '<div class="card side"><div class="line"><button class="quiet" data-do="reload">Refresh</button><button class="quiet" data-do="read">Mark all read</button></div>' +
+      (alerts
+        .map(
+          (a) =>
+            '<button class="alertItem ' +
+            (a.seen ? '' : 'newItem') +
+            '" data-do="jump" data-pid="' +
+            (a.pid || 0) +
+            '">' +
+            esc(a.name) +
+            ' ' +
+            events[a.event] +
+            ' · ' +
+            time(a.created) +
+            '</button>',
+        )
+        .join('') || 'No activity yet.') +
+      '</div>'
+  }
   const players = Array.from(document.querySelectorAll('article video')).map(
     (video) => ({
       video,
@@ -262,6 +357,8 @@ function render() {
       if (playing) video.play().catch(() => {})
     }
   }
+  if (view === 'Notifications') $('#feed').replaceChildren()
+  watchVideo(tab === 'Videos' && found.length > 0)
   $('#stats').innerHTML = [
     ['messages-square', 'Posts', posts.length],
     [
@@ -286,11 +383,21 @@ function render() {
   icons()
 }
 function go(v, t = 'All posts') {
-  if (!user && !['Community', 'Issue tracker'].includes(v)) {
+  if (
+    !user &&
+    ![
+      'Community',
+      'Issue tracker',
+      'Kerala map',
+      'Before & after',
+      'Resident',
+    ].includes(v)
+  ) {
     pending = { view: v }
     return auth(false)
   }
   filters = {}
+  region = '*'
   view = v
   tab = t
   $('#search').value = ''
@@ -323,6 +430,7 @@ function compose(issue) {
  <label>Post type<select name="kind">${['Discussion', 'Cleanup', 'Idea', 'Issue'].map((k) => '<option ' + (k === (issue ? 'Issue' : tab) ? 'selected' : '') + '>' + k + '</option>').join('')}</select></label>
  <label id="category">Issue category<select name="category">${['Illegal dumping', 'Overflowing bin', 'Missed collection', 'Plastic litter', 'Waste burning', 'Water pollution', 'Damaged bin', 'Other'].map((k) => '<option>' + k + '</option>').join('')}</select></label>
  ${input('Ward or locality', 'ward', 'text', 90, user.ward)}
+ <label>District (optional)<select name="district"><option value="">Unspecified</option>${districts.map(([n]) => '<option>' + n + '</option>').join('')}</select></label>
  <label>Message<textarea required rows="4" name="body" maxlength="1500" placeholder="What’s happening in your area?"></textarea></label>
  <label>Photo or video · up to 30 MB<input type="file" name="media" accept="image/jpeg,image/png,video/mp4,video/webm"></label>
  <div id="preview"></div>
@@ -364,6 +472,7 @@ modal.addEventListener('cancel', () => {
 })
 async function act(b) {
   if (b.dataset.view) {
+    if (b.dataset.view === 'Notifications' && user) await refresh()
     if (modal.open) modal.close()
     return go(b.dataset.view)
   }
@@ -375,6 +484,26 @@ async function act(b) {
   if (b.dataset.topic) return go('Community', b.dataset.topic)
   const a = b.dataset.do,
     p = posts.find((x) => x.id === Number(b.closest('[data-id]')?.dataset.id))
+  if (a === 'region') {
+    region = b.dataset.region
+    render()
+    return
+  }
+  if (a === 'resident' || a === 'person') {
+    resident = p?.author || Number(b.dataset.person)
+    return go('Resident')
+  }
+  if (a === 'reload') return refresh()
+  if (a === 'jump') {
+    const pid = Number(b.dataset.pid)
+    if (!pid) return notice('A resident followed your posts.')
+    const target = posts.find((p) => p.id === pid)
+    if (!target || target.marks.includes('hide'))
+      return notice('Post hidden or unavailable')
+    go('Community')
+    document.getElementById('post-' + pid)?.scrollIntoView()
+    return
+  }
   if (a === 'close') {
     pending = null
     return modal.close()
@@ -432,6 +561,29 @@ async function act(b) {
   if (!user) {
     pending = ['post', 'report'].includes(a) ? { compose: a } : null
     return auth(false)
+  }
+  if (a === 'read') {
+    if (alerts.length) await api('read', { through: alerts[0].id })
+    return refresh()
+  }
+  if (a === 'follow' || a === 'unfollow') {
+    await api('follow', {
+      target: Number(b.dataset.person),
+      follow: a === 'follow',
+    })
+    return refresh()
+  }
+  if (a === 'after')
+    return popup(
+      p.after ? 'Remove after photo?' : 'Add after photo',
+      p.after
+        ? `<button class="deep" data-id="${p.id}" data-do="removeAfter">Remove photo permanently</button>`
+        : `<form data-form="after" data-id="${p.id}"><label>Use the same angle as the original photo<input name="after" type="file" required accept="image/jpeg,image/png"></label><small>JPG or PNG up to 30 MB. Avoid faces, addresses and location metadata. This will not change the issue status.</small><button class="primary">Publish comparison</button></form>`,
+    )
+  if (a === 'removeAfter') {
+    await api('posts/' + p.id, { action: a })
+    modal.close()
+    return refresh()
   }
   if (a === 'profile')
     return popup(
@@ -513,6 +665,8 @@ document.addEventListener('submit', async (e) => {
         action: 'comment',
         body: d.get('body'),
       })
+    } else if (a === 'after') {
+      await api('posts/' + f.dataset.id + '/after', d)
     } else if (a === 'profile') {
       await api('profile', Object.fromEntries(d))
       notice('Profile updated')
@@ -552,5 +706,9 @@ function linked() {
   if (/^#post-\d+$/.test(location.hash))
     document.getElementById(location.hash.slice(1))?.scrollIntoView()
 }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && user && !modal.open && view === 'Notifications')
+    refresh().catch(fail)
+})
 refresh().then(linked).catch(fail)
 window.onhashchange = linked

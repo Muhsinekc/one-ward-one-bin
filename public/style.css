@@ -952,3 +952,136 @@ nav button {
     font-size: 12px;
   }
 }
+.authorName {
+  text-align: left;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.authorName:hover {
+  text-decoration: underline;
+}
+.unread {
+  padding: 1px 7px;
+  border-radius: 18px;
+  color: white;
+  background: #ae4222;
+}
+.alertItem {
+  width: 100%;
+  padding: 15px;
+  text-align: left;
+  justify-content: start;
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+}
+.newItem {
+  background: #e8f4eb;
+  font-weight: 800;
+}
+#feed.reels {
+  max-height: 82dvh;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  overscroll-behavior: contain;
+}
+.reels article {
+  scroll-snap-align: start;
+}
+.reels video {
+  height: 51dvh;
+  object-fit: contain;
+  background: #10231f;
+}
+.comparison {
+  margin: 12px 0;
+}
+.split {
+  position: relative;
+  aspect-ratio: 4/3;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.split img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+.split img + img {
+  clip-path: inset(0 0 0 50%);
+}
+.comparison label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 800;
+  margin-top: 12px;
+}
+.comparison input {
+  flex: 1;
+  min-width: 30px;
+  accent-color: var(--green);
+}
+.mapcard {
+  padding: 18px;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+.atlas svg {
+  width: 100%;
+  background: #e7f4f4;
+  border-radius: 14px;
+}
+.pin {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+}
+.pin:hover circle,
+.pin:focus circle,
+.current circle {
+  stroke: #d58621;
+  stroke-width: 4;
+}
+.places button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  padding: 5px 9px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.places button[aria-pressed='true'] {
+  color: #146048;
+  background: #e3f4e9;
+}
+@media (max-width: 600px) {
+  .atlas {
+    display: block;
+  }
+  .atlas svg {
+    height: 320px;
+  }
+  .places {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .places button {
+    padding: 7px 3px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 721px) {
+  nav {
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+  }
+}

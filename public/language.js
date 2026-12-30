@@ -1,5 +1,10 @@
 // Translate fixed navigation labels only. Keep resident content and locality names intact.
 const labels = {
+  'Kerala map': 'കേരള ഭൂപടം',
+  'Before & after': 'മുമ്പും ശേഷവും',
+  Following: 'പിന്തുടരുന്നവർ',
+  Notifications: 'അറിയിപ്പുകൾ',
+  'District (optional)': 'ജില്ല (നിർബന്ധമില്ല)',
   Menu: 'മെനു',
   'Log in to comment': 'അഭിപ്രായം എഴുതാൻ ലോഗിൻ ചെയ്യുക',
   Community: 'കൂട്ടായ്മ',
