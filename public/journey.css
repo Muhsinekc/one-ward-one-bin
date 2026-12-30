@@ -583,3 +583,57 @@ html[lang='ml'] .tripTools button {
     margin-left: auto;
   }
 }
+.indiaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 6px;
+  margin: 14px 0;
+}
+.indiaGrid button {
+  background: #eff4eb;
+  padding: 10px;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 14px;
+}
+.indiaGrid button[aria-pressed='true'] {
+  background: #126349;
+  color: white;
+}
+#wardLookup {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
+.modeBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 800;
+}
+.modeBar > * {
+  padding: 11px 0;
+  border-bottom: 3px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #455d55;
+  text-decoration: none;
+}
+.modeBar [aria-current],
+.modeBar a:hover {
+  border-color: #117552;
+  color: #116044;
+}
+.modeBar .lucide {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 420px) {
+  .modeBar {
+    gap: 10px;
+    font-size: 12px;
+  }
+}

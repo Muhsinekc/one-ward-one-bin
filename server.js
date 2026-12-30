@@ -1,3 +1,4 @@
+import { states, validPlace } from './public/india.js'
 import { districts } from './public/districts.js'
 import { installBoard } from './board.js'
 import express from 'express'
@@ -30,6 +31,8 @@ CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY AUTOINCREMENT,recipie
 CREATE INDEX IF NOT EXISTS inbox ON activity(recipient,id);
 CREATE TABLE IF NOT EXISTS locations(pid INTEGER PRIMARY KEY,district TEXT);
 CREATE TABLE IF NOT EXISTS comparisons(pid INTEGER PRIMARY KEY,photo TEXT UNIQUE,created INTEGER);
+CREATE TABLE IF NOT EXISTS user_places(uid INTEGER PRIMARY KEY,province TEXT,district TEXT,council TEXT);
+CREATE TABLE IF NOT EXISTS post_places(pid INTEGER PRIMARY KEY,province TEXT,council TEXT);
 CREATE TABLE IF NOT EXISTS edits(pid INTEGER PRIMARY KEY,edited INTEGER);
 CREATE TABLE IF NOT EXISTS garbage(file TEXT PRIMARY KEY);
 CREATE INDEX IF NOT EXISTS post_order ON posts(created DESC,id DESC);
@@ -127,6 +130,19 @@ app.use((req, res, next) => {
     return res.sendStatus(403)
   next()
 })
+app.get('/supabase.js', (req, res) =>
+  res.sendFile(
+    path.resolve('node_modules/@supabase/supabase-js/dist/umd/supabase.js'),
+  ),
+)
+app.get('/network.html', (req, res) => {
+  res.set(
+    'Content-Security-Policy',
+    "default-src 'self'; connect-src 'self' https://ogwlouufkyoabdnuccmv.supabase.co; img-src 'self' blob: https://ogwlouufkyoabdnuccmv.supabase.co; media-src 'self' blob: https://ogwlouufkyoabdnuccmv.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  )
+  res.set('Referrer-Policy', 'no-referrer')
+  res.sendFile(path.resolve('public/network.html'))
+})
 app.use(express.static('public'))
 app.get('/icons.js', (req, res) =>
   res.sendFile(path.resolve('node_modules/lucide/dist/umd/lucide.min.js')),
@@ -149,11 +165,36 @@ app.use('/api', (req, res, next) => {
       Date.now(),
     ) || null
   if (req.user)
+    Object.assign(
+      req.user,
+      get(
+        'SELECT province,district,council FROM user_places WHERE uid=?',
+        req.user.id,
+      ),
+    )
+  if (req.user)
     req.user.moderator = String(req.user.id) === process.env.MODERATOR_ID
   next()
 })
 function check(ok, message = 'Check your entries', status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status, explained: true })
+}
+function locationOf(body) {
+  const province = body.province?.trim() || '',
+    district = body.district?.trim() || '',
+    council = body.council?.trim() || ''
+  if (!province && !district && !council) return ['', '', '']
+  if (
+    !('province' in body) &&
+    !province &&
+    districts.some(([name]) => name === district)
+  )
+    return ['Kerala', district, '']
+  check(
+    states.includes(province) && validPlace(district) && validPlace(council),
+    'Choose the state, district and local body together, or leave all three empty.',
+  )
+  return [province, district, council]
 }
 function field(s, max) {
   check(typeof s === 'string' && s.trim().length > 0 && s.trim().length <= max)
@@ -183,6 +224,7 @@ app.post('/api/auth', async (req, res) => {
   const salt = u?.salt || id(),
     key = await hash(password, salt, 64)
   if (register) {
+    const place = locationOf(req.body)
     check(
       !get('SELECT id FROM users WHERE email=?', email),
       'Email already registered. Sign in instead.',
@@ -196,6 +238,7 @@ app.post('/api/auth', async (req, res) => {
       field(ward, 90),
     )
     u = get('SELECT id FROM users WHERE email=?', email)
+    run('INSERT INTO user_places VALUES(?,?,?,?)', u.id, ...place)
   } else
     check(
       u &&
@@ -225,9 +268,9 @@ app.get('/api/feed', (req, res) => {
   const posts = all(
     `SELECT p.id,p.uid author,p.name,p.ward,p.kind,p.body,p.media,p.status,p.created,
   p.likes+coalesce(m.likes,0) likes,p.uid IS NULL demo,p.uid IS ? mine, f.uid IS NOT NULL following,
-  d.category,d.description,coalesce(l.district,'') district,e.edited,
+  coalesce(pp.province,case when l.district<>'' then 'Kerala' else '' end) province,coalesce(pp.council,'') council,d.category,d.description,coalesce(l.district,'') district,e.edited,
   c.photo,c.created photoTime,coalesce(m.confirmations,0) confirmations
-  FROM posts p LEFT JOIN details d ON d.pid=p.id LEFT JOIN locations l ON l.pid=p.id
+  FROM posts p LEFT JOIN post_places pp ON pp.pid=p.id LEFT JOIN details d ON d.pid=p.id LEFT JOIN locations l ON l.pid=p.id
   LEFT JOIN comparisons c ON c.pid=p.id LEFT JOIN edits e ON e.pid=p.id
   LEFT JOIN follows f ON f.uid=? AND f.target=p.uid
   LEFT JOIN (SELECT pid,sum(action='like') likes,sum(action='confirmIssue') confirmations FROM marks
@@ -414,6 +457,12 @@ app.post(
   write((req) => {
     const name = field(req.body.name, 48),
       ward = field(req.body.ward, 90)
+    if ('province' in req.body)
+      run(
+        'INSERT OR REPLACE INTO user_places VALUES(?,?,?,?)',
+        req.user.id,
+        ...locationOf(req.body),
+      )
     run('UPDATE users SET name=?, ward=? WHERE id=?', name, ward, req.user.id)
     run('UPDATE posts SET name=? WHERE uid=?', name, req.user.id)
   }),
@@ -423,7 +472,7 @@ app.post('/api/logout', (req, res) => {
   res.clearCookie('sid').json({})
 })
 const upload = multer({
-  limits: { fileSize: 30 * 1024 * 1024, files: 1, fields: 7, fieldSize: 8192 },
+  limits: { fileSize: 30 * 1024 * 1024, files: 1, fields: 10, fieldSize: 8192 },
 })
 app.post(
   '/api/posts',
@@ -438,11 +487,7 @@ app.post(
     const description = req.body.description
       ? field(req.body.description, 180)
       : ''
-    const district = req.body.district ? field(req.body.district, 32) : ''
-    check(
-      !district || districts.some(([name]) => name === district),
-      'Select a Kerala district.',
-    )
+    const [province, district, council] = locationOf(req.body)
     let media = null
     if (req.file) {
       const b = req.file.buffer
@@ -480,6 +525,12 @@ app.post(
       inserted.lastInsertRowid,
       category,
       description,
+    )
+    run(
+      'INSERT INTO post_places VALUES(?,?,?)',
+      inserted.lastInsertRowid,
+      province,
+      council,
     )
     run('INSERT INTO locations VALUES(?,?)', inserted.lastInsertRowid, district)
     for (const f of all('SELECT uid FROM follows WHERE target=?', req.user.id))
@@ -615,6 +666,7 @@ app.post(
           'edits',
           'activity',
           'comparisons',
+          'post_places',
           'locations',
           'marks',
           'comments',

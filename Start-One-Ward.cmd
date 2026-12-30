@@ -7,7 +7,9 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-if not exist "node_modules\express\package.json" (
+if not exist "node_modules\express\package.json" set "OWOB_INSTALL=1"
+if not exist "node_modules\@supabase\supabase-js\package.json" set "OWOB_INSTALL=1"
+if defined OWOB_INSTALL (
  echo Installing the dependencies recorded in package-lock.json...
  call npm ci --ignore-scripts
  if errorlevel 1 (

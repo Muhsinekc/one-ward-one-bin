@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs'
-import { createHmac } from 'node:crypto'
+import { states, validPlace, norm } from './public/india.js'
+import { createHash, createHmac } from 'node:crypto'
 import { join } from 'node:path'
 import { districts } from './public/districts.js'
 
@@ -17,24 +18,41 @@ export function installBoard(app, db, dir) {
   app.get('/api/board', (req, res) => res.json({ shared }))
   app.post('/api/board', async (req, res) => {
     const { district, council, ward, state = null } = req.body || {}
+    const province =
+      req.body?.province ??
+      (districts.some(([n]) => n === district) ? 'Kerala' : '')
+    const code = norm(ward)
     const place =
       typeof council === 'string' ? council.trim().replace(/\s+/g, ' ') : ''
     if (
-      !districts.some((d) => d[0] === district) ||
-      !Number.isInteger(ward) ||
-      ward < 1 ||
-      ward > 999 ||
-      !/^[\p{L}\p{M} .'-]{2,64}$/u.test(place) ||
-      !/\p{L}/u.test(place) ||
+      !states.includes(province) ||
+      !validPlace(district) ||
+      !validPlace(place) ||
+      !['number', 'string'].includes(typeof ward) ||
+      !code ||
+      code.length > 40 ||
+      !/[\p{L}\p{N}]/u.test(code) ||
+      !/^[\p{L}\p{M}\p{N} .()'-]+$/u.test(code) ||
+      (/^\d+$/.test(code) && Number(code) < 1) ||
       ![null, 'seen', 'collected', 'missed', 'withdraw'].includes(state)
     )
       return res
         .status(400)
-        .json({ error: 'Choose a district, local body and ward number.' })
+        .json({ error: 'Choose a state or UT, district, local body and ward.' })
     const uid = req.user?.id
     if (state && !uid)
       return res.status(401).json({ error: 'Sign in to contribute a report.' })
-    const key = JSON.stringify([district, place.toLowerCase(), ward])
+    const legacyDistrict = districts.find(
+      ([n]) => norm(n) === norm(district),
+    )?.[0]
+    const legacy =
+      province === 'Kerala' && legacyDistrict && /^[1-9]\d{0,2}$/.test(code)
+    const key = legacy
+      ? JSON.stringify([legacyDistrict, place.toLowerCase(), Number(code)])
+      : JSON.stringify([province, norm(district), norm(place), code])
+    const area = legacy
+      ? legacyDistrict
+      : 'IN' + createHash('sha256').update(key).digest('hex').slice(0, 28)
     if (shared) {
       const reporter = uid
         ? createHmac('sha256', token)
@@ -48,9 +66,9 @@ export function installBoard(app, db, dir) {
           headers: { apikey, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             access_token: token,
-            area: district,
+            area,
             local_body: place,
-            ward_no: ward,
+            ward_no: legacy ? Number(code) : 1,
             reporter,
             update_to: state,
           }),
@@ -67,12 +85,10 @@ export function installBoard(app, db, dir) {
           mine: result.mine,
         })
       } catch {
-        return res
-          .status(503)
-          .json({
-            error:
-              'The shared board is unavailable. Check again before retrying.',
-          })
+        return res.status(503).json({
+          error:
+            'The shared board is unavailable. Check again before retrying.',
+        })
       }
     }
     if (state === 'withdraw')

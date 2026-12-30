@@ -17,7 +17,8 @@ const avatar = (name) =>
       .toUpperCase(),
   ) +
   '</span>'
-import { districts, districtMap, comparison, watchVideo } from './features.js'
+import { locationFields, explorer, sameWard } from './india.js'
+import { comparison, watchVideo } from './features.js'
 let region = '*',
   alerts = [],
   subscriptions = [],
@@ -38,7 +39,7 @@ const views = {
   'Issue tracker': 'flag',
   Saved: 'bookmark',
   'My posts': 'user-round',
-  'Kerala map': 'map',
+  'Explore India': 'map',
   'Before & after': 'images',
   Following: 'users',
   Notifications: 'bell',
@@ -132,7 +133,14 @@ function article(p) {
   const marked = (a) => (p.marks.includes(a) ? 'picked' : '')
   return `<article class="card" id="post-${p.id}" data-id="${p.id}">
  <div class="line"><div class="author">${avatar(p.name)}
- <div>${p.author ? `<button class="authorName" data-do="resident">${esc(p.name)}</button>` : '<strong>' + esc(p.name) + '</strong>'}<div class="meta">${icon('map-pin')}${esc(p.ward)}${p.district ? ' · ' + esc(p.district) : ''} · ${time(p.created)}${p.demo ? ' · Sample' : ''}</div></div></div>
+ <div>${p.author ? `<button class="authorName" data-do="resident">${esc(p.name)}</button>` : '<strong>' + esc(p.name) + '</strong>'}<div class="meta">${icon('map-pin')}${esc(p.ward)}${[
+   p.council,
+   p.district,
+   p.province,
+ ]
+   .filter(Boolean)
+   .map((s) => ' · ' + esc(s))
+   .join('')} · ${time(p.created)}${p.demo ? ' · Sample' : ''}</div></div></div>
  <div class="row"><span class="badge ${p.kind}">${icon(kinds[p.kind])}${p.kind}</span>
  <button data-do="more" aria-label="Post options">${icon('ellipsis')}</button></div></div>
  <p>${esc(p.body)}</p>${p.edited ? '<small>Edited · ' + time(p.edited) + '</small>' : ''}
@@ -229,7 +237,10 @@ $('#filters').onchange = (e) => {
 }
 function navigation(mobile) {
   const groups = [
-    ['Explore', ['Community', 'Issue tracker', 'Kerala map', 'Before & after']],
+    [
+      'Explore',
+      ['Community', 'Issue tracker', 'Explore India', 'Before & after'],
+    ],
     ...(user
       ? [
           [
@@ -260,7 +271,7 @@ function navigation(mobile) {
     '</button>'
   const phone = user
     ? ['Community', 'My ward', 'Issue tracker', 'Saved']
-    : ['Community', 'Issue tracker', 'Kerala map', 'Before & after']
+    : ['Community', 'Issue tracker', 'Explore India', 'Before & after']
   const links = groups
     .map(
       ([heading, items]) =>
@@ -303,7 +314,7 @@ function render() {
   $('#nav').innerHTML = navigation(false)
   $('#title').textContent = view
   $('#tabs').hidden = ['Notifications', 'Before & after'].includes(view)
-  const tabs = ['Issue tracker', 'Kerala map'].includes(view)
+  const tabs = ['Issue tracker', 'Explore India'].includes(view)
     ? ['All posts', 'Reported', 'In progress', 'Resolved']
     : ['All posts', 'Videos', 'Cleanup', 'Issue', 'Idea', 'Discussion']
   $('#tabs').innerHTML = tabs
@@ -336,7 +347,7 @@ function render() {
     (p) =>
       ({
         'Review queue': p.flags?.length,
-        'Kerala map': !!p.status,
+        'Explore India': !!p.status,
         'Before & after': !!p.after,
         Following: p.following,
         Resident: p.author === resident,
@@ -344,7 +355,7 @@ function render() {
         Community: true,
         'Issue tracker': p.kind === 'Issue',
         'My posts': p.mine,
-        'My ward': p.ward.toLowerCase() === user?.ward.toLowerCase(),
+        'My ward': sameWard(p, user),
         Saved: p.marks.includes('save'),
         Hidden: true,
       })[view] &&
@@ -352,7 +363,17 @@ function render() {
         tab === p.kind ||
         tab === p.status ||
         (tab === 'Videos' && /\.(webm|mp4)$/.test(p.media))) &&
-      [p.body, p.name, p.ward, p.kind, p.category, p.description, p.district]
+      [
+        p.body,
+        p.name,
+        p.ward,
+        p.kind,
+        p.category,
+        p.description,
+        p.district,
+        p.province,
+        p.council,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q),
@@ -360,9 +381,10 @@ function render() {
   found = filterIssues(visible, found)
   const extra = $('#extra')
   extra.innerHTML = ''
-  if (view === 'Kerala map') {
-    extra.innerHTML = districtMap(found, region)
-    if (region !== '*') found = found.filter((p) => p.district === region)
+  if (view === 'Explore India') {
+    extra.innerHTML = explorer(found, region)
+    if (region !== '*')
+      found = found.filter((p) => (p.province || '') === region)
   }
   if (view === 'Following') {
     extra.innerHTML =
@@ -443,7 +465,15 @@ function render() {
     }),
   )
   $('#feed').innerHTML =
-    (view === 'My ward' ? '<p class="side">' + esc(user.ward) + '</p>' : '') +
+    (view === 'My ward'
+      ? '<p class="side">' +
+        esc(
+          [user.ward, user.council, user.district, user.province]
+            .filter(Boolean)
+            .join(' · '),
+        ) +
+        '</p>'
+      : '') +
     (found.slice(0, shown).map(article).join('') ||
       `<div class="card empty"><h2>${view === 'Issue tracker' ? 'No matching reports' : 'No posts here yet'}</h2><p>${view === 'Issue tracker' ? 'Reset filters or choose another status.' : q ? 'Try a different search.' : tab === 'Videos' ? 'Share an MP4 or WebM video from your area.' : 'Browse the community or share a local update.'}</p><button data-view="Community" class="primary">Show all posts</button></div>`)
   if (found.length > shown)
@@ -492,7 +522,7 @@ function go(v, t = 'All posts') {
     ![
       'Community',
       'Issue tracker',
-      'Kerala map',
+      'Explore India',
       'Before & after',
       'Resident',
     ].includes(v)
@@ -521,7 +551,7 @@ function auth(register) {
     register ? 'Join the community' : 'Welcome back',
     `<form data-form="${register ? 'join' : 'login'}">
  <small>Local pilot account. Use a test email and a unique password.</small>
- ${register ? input('Display name', 'name', 'text', 48) + input('Ward or locality', 'ward') : ''}
+ ${register ? input('Display name', 'name', 'text', 48) + input('Ward or locality', 'ward') + locationFields() : ''}
  ${input('Email', 'email', 'email', 180)}${input('Password · 8+ characters', 'password', 'password', 128)}
  <button class="primary">${register ? 'Create account' : 'Log in'}</button>
  <button type="button" class="quiet" data-do="${register ? 'login' : 'join'}">${register ? 'Already registered? Log in' : 'New here? Join the community'}</button></form>`,
@@ -534,7 +564,7 @@ function compose(issue) {
  <label>Post type<select name="kind">${['Discussion', 'Cleanup', 'Idea', 'Issue'].map((k) => '<option ' + (k === (issue ? 'Issue' : tab) ? 'selected' : '') + '>' + k + '</option>').join('')}</select></label>
  <label id="category">Issue category<select name="category">${['Illegal dumping', 'Overflowing bin', 'Missed collection', 'Plastic litter', 'Waste burning', 'Water pollution', 'Damaged bin', 'Other'].map((k) => '<option>' + k + '</option>').join('')}</select></label>
  ${input('Ward or locality', 'ward', 'text', 90, user.ward)}
- <label>District (optional)<select name="district"><option value="">Unspecified</option>${districts.map(([n]) => '<option>' + n + '</option>').join('')}</select></label>
+ ${locationFields(user)}
  <label>Message<textarea required rows="4" name="body" maxlength="1500" placeholder="What’s happening in your area?"></textarea></label>
  <label>Photo or video · up to 30 MB<input type="file" name="media" accept="image/jpeg,image/png,video/mp4,video/webm"></label>
  <div id="preview"></div>
@@ -639,7 +669,7 @@ async function act(b) {
   if (a === 'about')
     return popup(
       'About the pilot',
-      '<p>One Ward One Bin is a place for Kerala residents to share ideas, organise cleanups and track local waste issues.</p><p>Sample posts and the AI-generated cleanup image are illustrative. Resident updates are unverified. This local pilot has no connection to official complaint systems.</p><p>Only share media you have permission to publish. Location metadata is not removed.</p>',
+      '<p>One Ward One Bin is a place for residents across India to share ideas, organise cleanups and track local waste issues.</p><p>Sample posts and the AI-generated cleanup image are illustrative. Resident updates are unverified. This local pilot has no connection to official complaint systems.</p><p>Only share media you have permission to publish. Location metadata is not removed.</p>',
     )
   if (a === 'comments') {
     opened.has(p.id) ? opened.delete(p.id) : opened.add(p.id)
@@ -723,6 +753,7 @@ async function act(b) {
  <small>Account #${user.id} · ${posts.filter((p) => p.mine).length} posts · ${posts.filter((p) => p.marks.includes('save')).length} saved</small>
  ${input('Display name', 'name', 'text', 48, user.name)}
  ${input('Ward or locality', 'ward', 'text', 90, user.ward)}
+ ${locationFields(user)}
  <small>Your display name applies to previous posts. Changing your ward only changes your feed and the default for new posts.</small>
  <button class="primary">Save changes</button>
  <button type="button" data-do="password" class="quiet">Change password</button><button type="button" data-do="logoutOthers" class="quiet">Sign out other sessions</button><button type="button" data-do="logout" class="quiet">Log out</button></form>`,

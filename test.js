@@ -1,5 +1,22 @@
 import { DatabaseSync } from 'node:sqlite'
 import { execFileSync } from 'node:child_process'
+import { states, sameWard, validPlace, options } from './public/india.js'
+test('National location choices have no default and keep namesakes separate', () => {
+  assert.equal(new Set(states).size, 36)
+  assert.ok(states.includes('Lakshadweep'))
+  assert.ok(!options().includes('selected'))
+  assert.ok(validPlace('कोलकाता'))
+  assert.ok(!validPlace('<script>'))
+  const a = {
+    province: 'Goa',
+    district: 'North',
+    council: 'Town',
+    ward: 'Market Road',
+  }
+  assert.ok(sameWard(a, { ...a, ward: ' market  road ' }))
+  for (const key of Object.keys(a))
+    assert.ok(!sameWard(a, { ...a, [key]: 'Delhi' }))
+})
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'

@@ -1,6 +1,6 @@
 # One Ward One Bin
 
-A local community platform for Kerala residents to document waste issues, organise cleanups and discuss solutions.
+A community platform for residents across India to document waste issues, organise cleanups and discuss solutions.
 
 ![Community preview](preview.png)
 
@@ -31,17 +31,37 @@ Visit http://127.0.0.1:4317 and choose **Join community**. Use a test email and 
 - Choose **Report an issue**. Only the author can mark it in progress, resolved or reported again. These updates are self-reported. No reports are forwarded to government services.
 - Sample names, activity and counts are fictional. The sample cleanup photograph was generated with AI.
 
+## Shared ward network
+
+Open [the sample dashboard](http://127.0.0.1:4317/network.html?preview=1) after starting the app. It uses illustrative records. No pilot ward is selected. In the shared workspace, sign in separately and choose a ward to participate. Use consistent spellings across households. Locations are self-reported. The feed loads up to 500 recent posts for your selected ward.
+
+Shared sign-in, profiles, reports, comments and attachments use the dedicated Supabase project. No local records transfer automatically. Local backups do not cover cloud data. Use only non-sensitive media. Signed media links expire after ten minutes. Source clones point to the same shared service unless reconfigured in board.js, server.js and public/network.js.
+
+Before a wider trial configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) and allow the actual network.html and network.html?recover=1 redirect URLs in Supabase Auth for each trusted origin. Open verification and recovery links in the initiating browser. Keep email confirmation enabled.
+
+A trusted project owner must verify the first administrator's identity, account UUID and ward ID independently. Replace both placeholders before running this in the Supabase SQL editor and confirm exactly one row returned.
+
+```sql
+insert into owob.staff(person,area,role)
+select id,home,'admin' from owob.people
+where id='<account UUID>'::uuid and home=<ward ID>
+on conflict(person,area) do update set role='admin'
+returning person,area,role;
+```
+
+Use Team to assign crew. Test reporting, assignment, collection and verification with separate accounts before onboarding residents. Ward membership alone grants no staff rights.
+
 ## Follow the truck
 
 Select **Sort waste** to explore four streams, then **Follow the truck** for a step-by-step illustrated example. The route, timing, bin colours and destination are explanatory. They do not represent a vehicle location, actual service schedule or mandated bin colours. Follow your local body's instructions. The stream categories follow the [Environment Ministry overview of the Solid Waste Management Rules 2026](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2219676&lang=1&reg=6).
 
 ## Pickup board
 
-Choose a district, local body name and ward number. Use identical spelling across installations. Each signed-in resident can submit one current observation per ward, replace it or withdraw it. The board counts the last 24 hours and hides older reports. All observations are unverified. Never enter personal addresses.
+Choose a state or union territory, district, local body and ward name or number. Use identical spelling across installations. Each signed-in resident can submit one current observation per ward, replace it or withdraw it. The board counts the last 24 hours and hides older reports. All observations are unverified. Never enter personal addresses.
 
-The default is SQLite. With a registered 64-character random hexadecimal credential in DATA_DIR/board.token, the server uses the dedicated Supabase project for the board alone. Checking a ward sends its location fields and, if signed in, a ward-specific pseudonymous identifier. Submitting also sends the selected status. The server uses a publishable project identifier and a separate private credential. Never paste that credential into an issue or commit it. The Supabase migration is included for reference. Private installation registration is separate. A fresh clone or Codespace is local until enrolled. A shared server that loses network access displays an error instead of silently creating local reports. Data over seven days old is cleared during subsequent shared submissions.
+The default is SQLite. With a registered 64-character random hexadecimal credential in DATA_DIR/board.token, the server uses the dedicated Supabase project for pickup observations. Checking a ward sends its location fields and, if signed in, a ward-specific pseudonymous identifier. Submitting also sends the selected status. The server uses a publishable project identifier and a separate private credential. Never paste that credential into an issue or commit it. The Supabase migration is included for reference. Private installation registration is separate. A fresh clone or Codespace is local until enrolled. A shared server that loses network access displays an error instead of silently creating local reports. Data over seven days old is cleared during subsequent shared submissions.
 
-Profiles, passwords, media and the main feed remain local. Snapshots do not contain shared board data or installation credentials.
+Local community accounts, media and posts stay on that server. Shared network accounts are independent. Snapshots do not contain shared board data or installation credentials.
 
 ## Local controls and recovery
 
@@ -67,7 +87,7 @@ Do not expose this development server to the internet. Files receive basic signa
 
 ## Stack
 
-Node.js, built-in SQLite, Express, Multer, Manrope and Lucide. No API keys or external database are needed.
+Node.js, built-in SQLite, Express, Multer, Manrope and Lucide. Local mode runs offline after installation. Shared mode connects to Supabase.
 
 ## Windows launcher
 
@@ -87,7 +107,7 @@ Only set this after verifying the account in the current database. The queue is 
 ## Community tools
 
 - **Videos** opens a scrolling player for uploaded MP4 and WebM clips. Playback starts muted unless reduced motion is enabled. Browser codec support varies.
-- **Kerala map** filters resident reports by self-selected district and status. Positions are schematic. Unspecified includes historic posts with no district. Counts do not represent verified waste volumes.
+- **India explorer** filters resident reports by state or union territory and status. Unspecified includes historic posts with no district. Counts do not represent verified waste volumes.
 - **Before & after** shows paired pictures. An issue author can add or remove an after photo on a report with a JPG or PNG. Drag the divider to compare. Only publish non-sensitive, permissioned photos.
 - Select a resident's name to view their posts and follow or unfollow them. Sample accounts cannot be followed.
 - **Notifications** shows the latest 50 events for your account. New followers, their posts when you follow them, comments on your posts and changes to issues you saved or confirmed appear here. Open or refresh the inbox to update. These are in-app notices only.

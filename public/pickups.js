@@ -1,4 +1,4 @@
-import { districts } from './districts.js'
+import { options } from './india.js'
 const ml = localStorage.getItem('language') === 'ml'
 const t = (a, b) => (ml ? b : a)
 const choices = {
@@ -16,9 +16,10 @@ root.innerHTML = `<button id="boardToggle" aria-controls="boardBody" aria-expand
 <div id="boardBody" hidden>
  <p id="boardMode"></p>
  <form id="wardLookup">
- <label>${t('District', 'ജില്ല')}<select name="boardDistrict" required><option value="">${t('Choose district', 'ജില്ല തിരഞ്ഞെടുക്കുക')}</option>${districts.map(([d]) => '<option>' + d + '</option>').join('')}</select></label>
+ <label>State / UT<select name="boardState" required>${options()}</select></label>
+ <label>District<input name="boardDistrict" required maxlength="64"></label>
  <label>${t('Panchayat or municipality', 'പഞ്ചായത്ത് / നഗരസഭ')}<input name="council" placeholder="${t('Local body name', 'തദ്ദേശ സ്ഥാപനം')}" required minlength="2" maxlength="64"></label>
- <label>${t('Ward number', 'വാർഡ് നമ്പർ')}<input name="boardWard" type="number" min="1" max="999" required placeholder="12"></label>
+ <label>${t('Ward number', 'വാർഡ് നമ്പർ')}<input name="boardWard" maxlength="40" required placeholder="12"></label>
  <button class="primary">${t('Check reports', 'വിവരങ്ങൾ നോക്കുക')}</button></form>
  <div id="boardResults" aria-live="polite"></div>
  <small>${t('Community observations from the past 24 hours. These are not official schedules or GPS locations. Use only a local body name, never a home address.', 'കഴിഞ്ഞ 24 മണിക്കൂറിലെ നാട്ടുകാരുടെ വിവരങ്ങൾ. ഔദ്യോഗിക സമയക്രമമോ GPS വിവരങ്ങളോ അല്ല. വീട്ടുവിലാസം നൽകരുത്.')}</small>
@@ -69,7 +70,12 @@ form.oninput = clear
 form.onsubmit = (e) => {
   e.preventDefault()
   location = Object.fromEntries(new FormData(form))
-  location = {ward:Number(location.boardWard),district:location.boardDistrict,council:location.council}
+  location = {
+    province: location.boardState,
+    ward: location.boardWard.trim(),
+    district: location.boardDistrict,
+    council: location.council,
+  }
   lookup(null)
 }
 async function lookup(state) {

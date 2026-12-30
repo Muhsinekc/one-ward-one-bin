@@ -9,3 +9,4 @@ board.token
 *.sqlite*
 *.log
 .DS_Store
+supabase/.temp/
