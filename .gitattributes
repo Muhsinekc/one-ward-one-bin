@@ -2,3 +2,5 @@
 docs/supabase.js -whitespace linguist-vendored
 docs/manrope-LICENSE.txt -whitespace
 docs/leaflet/** linguist-vendored
+docs/leaflet/leaflet.css text eol=lf
+docs/leaflet-LICENSE.txt text eol=lf
