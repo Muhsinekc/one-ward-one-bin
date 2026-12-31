@@ -192,3 +192,106 @@ test('the post renderer and feed filters agree on uploaded media paths', () => {
   assert.equal(mediaKind('photojpg'), null)
   assert.equal(mediaKind(undefined), null)
 })
+
+import { readFileSync } from 'node:fs'
+import { states } from './public/india.js'
+import {
+  summarize,
+  countWards,
+  listing,
+  examples,
+  inScope,
+} from './public/atlas-model.js'
+
+test('map totals roll up from ward to local body, district, state and India without crossing parents', () => {
+  const sample = examples(),
+    w = sample[0]
+  const rows = [
+    ...sample,
+    { ...w, council: 'Second' },
+    { ...w, district: 'Third' },
+    { ...w, province: 'Goa' },
+  ]
+  const scope = {
+    province: w.province,
+    district: w.district,
+    council: w.council,
+    ward: 'Ward 01',
+  }
+  const total = () => {
+    const s = summarize(rows, scope)
+    return [s.piles.length, s.reports, s.bins.length, s.covered]
+  }
+  assert.deepEqual(total(), [3, 6, 3, 1])
+  delete scope.ward
+  assert.deepEqual(total(), [6, 10, 4, 2])
+  delete scope.council
+  assert.deepEqual(total(), [9, 16, 7, 3])
+  delete scope.district
+  assert.deepEqual(total(), [12, 22, 10, 4])
+  delete scope.province
+  assert.deepEqual(total(), [15, 28, 13, 5])
+  scope.province = 'Bihar'
+  assert.deepEqual(total(), [0, 0, 0, 0])
+})
+test('nearby public reports grouped in a ward do not create extra sites or hide unpinned bins', () => {
+  const [w] = examples()
+  const alias = {
+    ...w,
+    ward: 'Ward 1',
+    council: 'Sample',
+    bins: [{ pin: null, level: 'Overflowing' }],
+  }
+  const s = summarize([w, alias], {})
+  assert.equal(s.piles.length, 3)
+  assert.equal(s.piles[0].n, 6)
+  assert.equal(s.reports, 12)
+  assert.equal(s.bins.length, 4)
+  assert.equal(s.full, 2)
+  assert.equal(s.unmapped, 1)
+  assert.equal(s.covered, 1)
+  assert.ok(!inScope(w, { ward: '10' }))
+})
+test('directory files match their rolled-up totals and Kerala ward names resolve', () => {
+  const read = (id) =>
+    JSON.parse(readFileSync('docs/places/' + id + '.json', 'utf8'))
+  const index = read('index')
+  assert.deepEqual(Object.keys(index).sort(), [...states].sort())
+  let n = 0
+  for (const regions of Object.values(index)) {
+    for (const [id, , total, wards] of regions) {
+      if (!total) {
+        assert.equal(wards, 0)
+        continue
+      }
+      const places = read(id)
+      assert.equal(places.length, total)
+      const sum = places.reduce((s, b) => s + listing(b).length, 0)
+      assert.equal(sum, wards)
+      n += sum
+    }
+  }
+  assert.equal(n, countWards({}, index, []))
+  const province = 'Kerala',
+    district = 'Kozhikode'
+  const [id] = index[province].find((d) => d[1] === district)
+  const cities = read(id)
+  const city = cities.find((b) => b[0] === 'Kozhikode' && b[1] === 'C')
+  assert.ok(city[5]['5'][0])
+  assert.equal(
+    countWards({ province, district, council: city[0] }, index, cities),
+    listing(city).length,
+  )
+  assert.equal(
+    countWards(
+      { province, district, council: city[0], ward: '5' },
+      index,
+      cities,
+    ),
+    1,
+  )
+  assert.ok(
+    countWards({ province }, index, []) >
+      countWards({ province, district }, index, cities),
+  )
+})

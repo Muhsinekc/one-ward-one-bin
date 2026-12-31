@@ -15,6 +15,9 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   .on('tileerror', () => say('Map tiles unavailable. Check your connection.'))
   .addTo(map)
 if (window.parent !== window && location.search === '?pick') {
+  const centre = /^#view=(\d+\.\d+),(\d+\.\d+),(\d+)$/.exec(location.hash)
+  if (centre && L.latLngBounds(bounds).contains([+centre[1], +centre[2]]))
+    map.setView([+centre[1], +centre[2]], +centre[3])
   $('attach').hidden = false
   $('share').hidden = true
   $('attach').onclick = () =>

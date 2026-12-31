@@ -63,7 +63,7 @@ function invitationNotice() {
         '</p>Check the details with your organiser before saving. This link does not verify staff access.</div>'
     : ''
 }
-let pulse
+let atlas, pendingArea, pulse
 if (hosted) pulse = await import('./pulse.js')
 const base = new URL(hosted ? './' : 'network.html', location.href).href
 function toast(s) {
@@ -84,6 +84,8 @@ function form(title, op, contents, button) {
   if (!dialog.open) dialog.showModal()
 }
 function login(mode = 'signin') {
+  atlas?.setAccount(null)
+  if (uid) pendingArea = null
   pulse?.reset()
   demo = false
   data = null
@@ -127,8 +129,8 @@ function login(mode = 'signin') {
  <div class="between">${action(signup || reset ? 'signin' : 'signup', signup || reset ? 'Back to sign in' : 'Create account')}${!reset ? action('reset', 'Forgot password?') : ''}</div>
  <hr><p>${action('tour', 'Preview the dashboard', 'quiet')}</p><small>Preview uses sample data only.</small></div></div>`
 }
-function profile(useInvite = false) {
-  const w = { ...(data?.profile || {}), ...(useInvite ? invite : {}) }
+function profile(useInvite = false, preset) {
+  const w = { ...(data?.profile || {}), ...(useInvite ? invite : preset) }
   root.innerHTML = `<div class="sheet slim"><span class="over">YOUR WARD</span><h2>Choose your community</h2>${useInvite ? invitationNotice() : ''}<p class="muted">Use the official spelling for each field. Members select their own ward. Do not include a street address.</p>
  <form data-op="profile">${field('Display name', 'name', w.name, 'maxlength="48"')}<label>Short bio<input name="bio" maxlength="240" value="${esc(w.bio)}"></label><label>Public profile photo<input type="file" name="portrait" accept="image/jpeg,image/png"></label>${w.avatar ? '<label><input type="checkbox" name="removePhoto" value="yes"> Remove current photo</label>' : ''}<small>Choose a public name and avoid private details. <a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a></small>${locationFields(w, true)}${field('Ward number or name', 'ward', w.ward, 'maxlength="64"')}${send('Save and open ward')}${w.name ? action('refresh', 'Cancel') : ''}</form><p id="authError" class="bad"></p></div>`
 }
@@ -147,7 +149,7 @@ async function refresh() {
   const result = await rpc('feed')
   if (id !== loadId) return
   data = result
-  if (data.needsProfile) return profile(!!invite)
+  if (data.needsProfile) return profile(!!invite, pendingArea)
   if (invite && !pending(invite, data.profile)) clearInvite()
   if (hosted && location.hash === '#alerts') {
     tab = 'Alerts'
@@ -219,6 +221,7 @@ function preview() {
   draw()
 }
 function draw() {
+  if (!demo) atlas?.setAccount(data)
   const { posts, role, roles, area: w } = data
   if (hosted) {
     $('#myRoute').hidden = demo
@@ -656,7 +659,7 @@ async function routeAction(op, b, p) {
         'Organisation',
       ]) +
         field('Public name', 'title', '', 'maxlength="80"') +
-        '<label>Window start or expected arrival · IST<input name="when" type="datetime-local"></label><small>For routes, list stops in order. Publish only verified public information. Never include private addresses, phone numbers or vehicle plates.</small>' +
+        '<label>Window start or expected arrival · IST<input name="when" type="datetime-local"></label><small>Bin locations and capacity levels are public. Only pin a public bin. For routes, list stops in order. Publish only verified public information. Never include private addresses, phone numbers or vehicle plates.</small>' +
         note.replace('500', '375') +
         '<div class="pinTools">' +
         action('pin', 'Add a public service location') +
@@ -694,7 +697,10 @@ async function routeAction(op, b, p) {
         (op === 'editPost' ? 1500 : 500) +
         '">' +
         esc(text) +
-        '</textarea></label>',
+        '</textarea></label>' +
+        (hosted && op === 'editPost' && p.map_pile
+          ? '<label class="mapConsent"><input type="checkbox" name="removePin" value="yes"> Remove this pile from the public map. Ward members can still see the post.</label>'
+          : ''),
       'Save changes',
     )
   }
@@ -754,6 +760,8 @@ function card(p) {
     }
   }
   if (!demo) {
+    if (hosted && mine && p.map_pile)
+      ops += action('withdrawPin', 'Remove public pin')
     if (mine && p.stage === 'Reported') ops += action('editPost', 'Edit')
     if (
       mine &&
@@ -890,11 +898,15 @@ function reportForm(op, p) {
     )
   if (op === 'publish')
     return form(
-      'Post to this ward',
+      hosted ? 'Post to ' + esc(wardName(data.area)) : 'Post to this ward',
       op,
       '<label>Type<select name="kind"><option>Issue</option><option>Cleanup</option><option>Discussion</option><option>Idea</option></select></label><label>Waste stream<select name="stream"><option>Unspecified</option><option>Wet</option><option>Dry</option><option>Sanitary</option><option>Special</option><option>Mixed</option></select></label><label>Cleanup date and time · IST (for Cleanup only)<input type="datetime-local" name="starts"></label><label>Message<textarea name="message" rows="4" maxlength="1500" required></textarea></label><div class="pinTools">' +
         action('pin', 'Choose a public place on the map') +
-        '<output id="chosen"></output><span id="clearPin"></span></div><div id="picker"></div><label>Photo or video · up to 30 MB<input name="file" type="file" accept="image/png,image/jpeg,video/mp4,video/webm"></label><div id="attachment"></div><small>Visible to members who select this ward. Avoid personal addresses, faces and identifying details. Photos are redrawn before upload. Videos may contain location metadata. Remove it before posting.</small>',
+        '<output id="chosen"></output><span id="clearPin"></span></div><div id="picker"></div>' +
+        (hosted
+          ? '<label class="mapConsent"><input type="checkbox" name="mapPile" value="yes"> Show this waste pile on the public map. Anyone can see its approximate location and ward. Pin a public landmark only. The full pin stays in the ward post.</label>'
+          : '') +
+        '<label>Photo or video · up to 30 MB<input name="file" type="file" accept="image/png,image/jpeg,video/mp4,video/webm"></label><div id="attachment"></div><small>Visible to members who select this ward. Avoid personal addresses, faces and identifying details. Photos are redrawn before upload. Videos may contain location metadata. Remove it before posting.</small>',
       'Publish',
     )
   if (op === 'crew')
@@ -1018,6 +1030,9 @@ async function click(b) {
   if (op === 'quick') {
     reportForm('publish')
     $('#editor [name=kind]').value = b.dataset.kind
+    $('#editor [name=kind]').dispatchEvent(
+      new Event('change', { bubbles: true }),
+    )
     $('#editor [name=message]').focus()
     return
   }
@@ -1066,7 +1081,9 @@ async function click(b) {
     const box = $('#picker')
     box.innerHTML = box.firstChild
       ? ''
-      : '<iframe title="Choose a public landmark" src="map.html?pick"></iframe>'
+      : '<iframe title="Choose a public landmark" src="map.html?pick' +
+        (atlas?.pickerView() || '') +
+        '"></iframe>'
     return
   }
   if (op === 'unpin') {
@@ -1114,7 +1131,10 @@ async function click(b) {
     $('#myRoute').click()
     return
   }
-  if (op === 'refresh') return refresh()
+  if (op === 'refresh') {
+    atlas?.reload()
+    return refresh()
+  }
   if (op === 'export') return exportCSV()
   if (op === 'read') {
     if (data.alerts.length) {
@@ -1154,6 +1174,20 @@ async function click(b) {
     ].includes(op)
   )
     return routeAction(op, b, p)
+  if (op === 'withdrawPin') {
+    if (
+      !confirm(
+        'Remove the approximate location from the public map? Your ward post and any pickup assignment will stay in place.',
+      )
+    )
+      return
+    const { error } = await client.rpc('withdraw_map_pin', { report_id: p.id })
+    if (error) throw error
+    atlas?.reload()
+    await refresh()
+    toast('This report no longer shares a public pin.')
+    return
+  }
   if (op === 'sighting') {
     const result = await rpc('sighting', {
       id: p.id,
@@ -1277,6 +1311,7 @@ async function submit(f) {
     delete d.portrait
     await rpc('profile', d)
     if (d.avatar || d.removePhoto) await discard(data?.profile?.avatar)
+    pendingArea = null
     clearInvite()
     await pulse?.stop()
     area = null
@@ -1289,6 +1324,13 @@ async function submit(f) {
     d.message = d.message.trim()
     if (!d.message) throw Error('Describe what happened before publishing.')
     const pin = $('#chosen').value
+    if (
+      d.mapPile === 'yes' &&
+      (d.kind !== 'Issue' || !validPin(pin) || d.message.length < 2)
+    )
+      throw Error(
+        'Describe the waste pile and choose a public location on the map.',
+      )
     if (validPin(pin)) d.message += '\n📍 ' + pin
     const match = d.kind === 'Issue' && possibleDuplicate(data.posts, d.message)
     if (
@@ -1350,6 +1392,7 @@ async function submit(f) {
       })
       if (error) throw error
       dialog.close()
+      atlas?.reload()
       toast('Returned for review. The ward administrator has been alerted.')
       return refresh()
     }
@@ -1365,6 +1408,23 @@ async function submit(f) {
     if (op === 'delete' && active.after_photo) await discard(active.after_photo)
   }
   dialog.close()
+  if (
+    [
+      'publish',
+      'resource',
+      'capacity',
+      'retire',
+      'editPost',
+      'delete',
+      'hide',
+      'restore',
+      'collect',
+      'verify',
+      'reopen',
+      'assign',
+    ].includes(op)
+  )
+    atlas?.reload()
   await refresh()
 }
 async function guard(button, fn) {
@@ -1407,6 +1467,11 @@ dialog.addEventListener('close', () => {
   if (!dialog.open) dialog.replaceChildren()
 })
 dialog.addEventListener('change', (e) => {
+  const share = $('#editor [name=mapPile]')
+  if (share && e.target.name === 'kind') {
+    share.disabled = share.parentElement.hidden = e.target.value !== 'Issue'
+    if (share.disabled) share.checked = false
+  }
   if (e.target.name !== 'file') return
   resetAttachment()
   const file = e.target.files[0]
@@ -1518,6 +1583,65 @@ else
   })
 
 if (hosted) {
+  const initAtlas = async () => {
+    const { mountAtlas } = await import('./atlas.js')
+    const { inScope, scopeName } = await import('./atlas-model.js')
+    atlas = mountAtlas(client, {
+      report(scope) {
+        if (demo) {
+          toast('Sign in to report a waste pile. The preview is read-only.')
+          return
+        }
+        if (!uid || !data?.area) {
+          pendingArea = scope
+          if (data?.needsProfile && !invite) profile(false, scope)
+          ;($('#joinWard') || root).scrollIntoView({ block: 'center' })
+          toast(
+            uid
+              ? 'Save your ward first.'
+              : 'Join your ward to report a public waste pile.',
+          )
+          return
+        }
+        if (!inScope(data.area, scope)) {
+          if (
+            !confirm(
+              'Your posting ward is ' +
+                wardName(data.area) +
+                '. Review your profile for ' +
+                scopeName(scope) +
+                ' before posting here?',
+            )
+          )
+            return
+          profile(false, scope)
+          root.scrollIntoView({ block: 'start' })
+          return
+        }
+        reportForm('publish')
+        $('#editor h2').textContent = 'Report waste · ' + wardName(data.area)
+        const kind = $('#editor [name=kind]')
+        kind.closest('label').hidden = true
+        $('#editor [name=starts]').closest('label').hidden = true
+        $('#editor [name=mapPile]').required = true
+        $('#editor [name=message]').placeholder =
+          'What is piled up? Describe the nearest public landmark.'
+        $('#editor [data-action=pin]').click()
+      },
+      bin() {
+        routeAction('resource', { dataset: {} }, null).catch(fail)
+      },
+    })
+    if (!demo && data?.area) atlas?.setAccount(data)
+  }
+  const showMap = () =>
+    initAtlas().catch(() => {
+      $('#atlas').textContent =
+        'The public map could not load. Reload to retry. Ward tools are available below.'
+    })
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', showMap, { once: true })
+  else showMap()
   $('#myRoute').onclick = () => {
     if (!data?.posts || demo) return
     const jobs = data.posts.filter(

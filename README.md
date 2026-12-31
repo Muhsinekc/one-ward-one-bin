@@ -4,6 +4,26 @@ A community platform for residents across India to document waste issues, organi
 
 [Open the public website](https://muhsinekc.github.io/one-ward-one-bin/) · [Field guide](https://muhsinekc.github.io/one-ward-one-bin/trial.html) · [Working together](CONTRIBUTING.md) · [Operator and recovery guide](OPERATIONS.md)
 
+## Public waste map
+
+[Explore India](https://muhsinekc.github.io/one-ward-one-bin/) or [try the separate sample map](https://muhsinekc.github.io/one-ward-one-bin/?sample=map). Choose a state, district, panchayat or urban body, then a ward. Each selection recalculates both totals. Use **Area breakdown** to compare smaller areas. A local body's list shows which wards have no registered bin. This is a prompt for field verification. A zero count means no matching records have been shared here.
+
+* **Waste piles** opens first. After signing in, use **Report waste** to describe a public site, pin it and opt in. Issue reports in Reported or Assigned at the same rounded coordinates in the same ward count as one hotspot. Distinct locations are ranked by open reports, then latest report time. Nearby pins may also cluster visually when zoomed out. Collected, hidden and deleted reports leave the public view. A reopened report can return. Authors can withdraw a pin without interrupting a pickup.
+* **Bins** shows the inventory maintained by verified ward administrators in Services. Unpinned bins count toward inventory. The map shows only pinned bins, with amber markers for full or overflowing bins. The last recorded capacity may be outdated. This is a registry, not a sensor or installation service.
+* **Both** combines map layers. The list prioritises piles. Select a row or marker to focus a location. Use the refresh button for new records. When live data is unavailable the map shows dashes.
+
+The public `waste_overview()` RPC returns ward labels, public bin locations and levels, approximate pile cells, counts and timestamps. It omits profiles, worker positions, report text and uploads. Pins are optional for ordinary ward posts and sharing is off by default. Coordinates in the public pile projection are rounded to three decimals. The exact submitted pin stays in the ward post. Only pin public places. The map groups records by declared administrative names and does not certify that points lie within ward boundaries. The current release fetches the public projection in one request. Move aggregation to paginated server-side area queries as participation grows.
+
+### Directory and coverage
+
+The public build includes a compact administrative directory derived from [LGD](https://lgdirectory.gov.in/) via the [LGD archive](https://ramseraph.github.io/opendata/lgd/). The initial snapshot has 36 states and UTs, 790 district entries, 260,071 local bodies and 2,846,292 ward entries. The directory supplies choices, never waste observations. Approximate map centres for matched Kerala areas come from the [Kerala ward map](https://github.com/madpk/kerala-ward-map) based on [K-SMART](https://wardmap.ksmart.live/). These are viewport centres, not boundaries. Maps use [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). A manual place lookup sends the selected area name to Nominatim. Device location is optional and does not change the selected totals.
+
+The browser loads `docs/places/index.json` and then one district file on selection. The directory includes mapped village-level panchayats and urban bodies with ward numbers. For multi-district bodies the generator uses the most frequent district in the coverage data. Missing records, duplicate names, changes to wards and spelling differences can affect matches. Verified inventories and publicly shared reports can also supply area choices outside the snapshot. Administrative codes disambiguate duplicate names in a district. Membership and admin verification remain separate.
+
+To refresh the optional directory, install DuckDB for Python and prepare a private input folder outside the repository. Download `states`, `districts`, `pri_local_body_wards`, `urban_local_body_wards`, `gp_mapping`, `statewise_ulbs_coverage` and `urban_local_bodies` as named Parquet files from the [catalogue](https://ramseraph.github.io/opendata/lgd/data/metadata.json). Check the published SHA-256 values. Provide the Kerala ward boundary archive as `kerala-dir.zip`. From the repository root run `python scripts/directory.py INPUT_FOLDER`, then `node build-pages.js` and `npm test`. Commit the compact files only. The normal Pages build preserves the snapshot and requires no Python. Do not publish raw boundary files or contact lists.
+
+Apply the waste atlas and pin withdrawal migrations before serving the map. `supabase/atlas-test.sql` exercises anonymous access restrictions, opt-in, duplicate grouping, bin inventory, withdrawal and visibility transitions with rolled-back fixtures.
+
 ## Community and sorting
 
 A guest can open the example feed and try a like, save or sample reply without posting. These examples are fictional and reset on reload. After sign-in, the feed shows records for the selected ward. Choose a composer shortcut, filter photos and videos or follow a neighbour. Photos loads visible images on demand as you scroll. Videos require an explicit tap.

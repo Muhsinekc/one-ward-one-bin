@@ -55,23 +55,24 @@ writeFileSync(
   dest + 'index.html',
   html(
     'network.html',
-    host + ' wss://ogwlouufkyoabdnuccmv.supabase.co',
+    host +
+      ' wss://ogwlouufkyoabdnuccmv.supabase.co https://nominatim.openstreetmap.org',
     host + ' https://tile.openstreetmap.org',
   )
     .replace(
       '</head>',
-      `<link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="home.css"><link rel="stylesheet" href="community.css">
+      `<link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="home.css"><link rel="stylesheet" href="community.css"><link rel="stylesheet" href="atlas.css">
     <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="app-192.png"><meta name="theme-color" content="#124737">
     <script defer src="icons.js"></script><script defer src="leaflet/leaflet.js"></script>
     <script type="module" src="home.js"></script></head>`,
     )
     .replace(
       '<span>INDIA</span>',
-      `<nav class="topLinks" aria-label="Explore"><a href="#workspace"><i data-lucide="layout-grid"></i>Community</a><a href="map.html"><i data-lucide="map"></i>India map</a><a href="sort.html"><i data-lucide="gamepad-2"></i>Play & learn</a><a href="trial.html"><i data-lucide="book-open"></i>Field guide</a></nav><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option></select><a id="joinTop" href="#joinWard">Join in</a>`,
+      `<nav class="topLinks" aria-label="Explore"><a href="#atlas">Waste map</a><a href="#workspace">Community reports</a><a href="#journey">Bins &amp; truck</a><a href="trial.html">Volunteer hub</a></nav><button class="pileCTA" type="button" data-report-pile><i data-lucide="map-pin-plus"></i>Report waste</button><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option></select><a id="joinTop" href="#joinWard">Join in</a>`,
     )
     .replace(
       '<div class="wrap" id="workspace">',
-      `<div id="journey"></div><button id="myRoute" type="button" hidden><i data-lucide="list-checks"></i>My tracker</button>
+      `<main id="atlas" aria-label="Public waste map"></main><div id="journey"></div><button id="myRoute" type="button" hidden><i data-lucide="list-checks"></i>My tracker</button>
     <div class="homeGrid"><aside><div class="card" id="binPanel"></div></aside><section id="portal"><div class="wrap" id="workspace">`,
     )
     .replace(
@@ -84,17 +85,22 @@ writeFileSync(
     )
     .replace(
       /<div class="modeBar">[\s\S]*?<\/div>/,
-      '<nav class="modeBar" aria-label="Shortcuts"><a href="#workspace"><i data-lucide="house"></i>Feed</a><a href="map.html"><i data-lucide="map"></i>India map</a><a href="sort.html"><i data-lucide="gamepad-2"></i>Play</a><a href="trial.html"><i data-lucide="book-open"></i>Guide</a></nav>',
+      '<nav class="modeBar" aria-label="Shortcuts"><a href="#atlas"><i data-lucide="map"></i>Map</a><a href="#workspace"><i data-lucide="layout-grid"></i>Feed</a><a href="#journey"><i data-lucide="truck"></i>Truck</a><a href="sort.html"><i data-lucide="gamepad-2"></i>Play</a><a href="trial.html"><i data-lucide="book-open"></i>Guide</a></nav>',
     )
     .replace(
       '</body>',
-      '<footer class="communityFoot"><a href="privacy.html">Privacy & guidelines</a><a href="?preview=1">Dashboard preview</a><button id="install">Install app</button></footer></body>',
+      '<footer class="communityFoot"><a href="sort.html">Play &amp; learn</a><a href="privacy.html#directory">Map sources</a><a href="privacy.html">Privacy & guidelines</a><a href="?preview=1">Dashboard preview</a><button id="install">Install app</button></footer></body>',
     )
     .replace('<body>', '<body data-hosted>')
     .replace(
       'Ward network · One Ward One Bin',
       'One Ward One Bin · Community waste action across India',
     )
+    .replace(
+      'width="35" src="/icon.svg" alt="" />One Ward One Bin',
+      'width="49" height="46" src="/ward-logo.svg" alt="" /><strong>One Ward,<br>One Bin</strong>',
+    )
+    .replace('href="/icon.svg"', 'href="/ward-logo.svg"')
     .replaceAll('="/', '="./'),
 )
 writeFileSync(
@@ -112,6 +118,10 @@ copy(
 copy('node_modules/@simplewebauthn/browser/LICENSE.md', 'passkeys-LICENSE.md')
 for (const name of [
   'community.js',
+  'atlas-model.js',
+  'atlas.js',
+  'atlas.css',
+  'ward-logo.svg',
   'community.css',
   'sort-guide.js',
   'cleanup.webp',
