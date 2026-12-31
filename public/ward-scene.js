@@ -15,7 +15,7 @@ const shrubs = (n, offset, y, c) =>
       `<circle fill="${c}" cx="${offset + 29 * i}" cy="${y - Math.sin(i * 17) * 10}" r="${20 + 7 * Math.cos(i * 10)}"/>`,
   ).join('')
 const wheel = (x) =>
-  `<g transform="translate(${x} 0)"><circle r="16" fill="#182f32"/><circle fill="#577478" r="11"/><circle fill="#f4f4de" r="8"/><circle fill="#1f4748" r="3"/><path stroke="#71898a" stroke-width="2" d="M0-5V-8M0 5V8M5 0H8M-5 0H-8"/></g>`
+  `<g transform="translate(${x} 0)"><g class="wheelSpin"><circle r="16" fill="#182f32"/><circle fill="#577478" r="11"/><circle fill="#f4f4de" r="8"/><circle fill="#1f4748" r="3"/><path stroke="#71898a" stroke-width="2" d="M0-5V-8M0 5V8M5 0H8M-5 0H-8"/></g></g>`
 export const street = `<svg class="street" preserveAspectRatio="none" viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#aee1da"/><stop offset=".62" stop-color="#fff1bf"/></linearGradient>
@@ -41,11 +41,11 @@ ${shrubs(15, 0, 213, '#529343')}${shrubs(9, 651, 211, '#47853d')}
 <path fill="#e4bf78" d="M0 222H860V278H0Z"/>
 <path fill="#48605d" d="M0 227H860V273H0Z"/><rect y="250" width="860" height="5" fill="url(#dash)"/>
 <g transform="translate(371 224)"><path d="M0 0V-91" stroke="#594533" stroke-width="6"/><path d="M-30-91H30L40-79 30-67H-30Z" fill="#ffca50" stroke="#6e592f" stroke-width="2"/><path stroke="#51442b" stroke-width="4" fill="none" d="M-15-79H19M11-86L20-79 11-72"/></g>
-${[250, 280, 310].map((x, i) => `<g transform="translate(${x} 222)"><path d="M0-34H24L21 0H3Z" fill="${['#176b49', '#2a6b99', '#b56038'][i]}"/><rect x="-2" y="-36" width="28" height="5" rx="2" fill="#233f38"/><circle cx="5" r="3" fill="#193e39"/><circle cx="19" r="3" fill="#193e39"/><path d="M7-22H18" stroke="white" stroke-width="4"/></g>`).join('')}
-<g class="lorry"><ellipse cx="89" cy="14" rx="107" ry="5" fill="#152c2d" opacity=".35"/>
+${[220, 250, 280, 310].map((x, i) => `<g class="roadBin bin${i}" transform="translate(${x} 222)"><path d="M0-34H24L21 0H3Z" fill="${['#176b49', '#2a6b99', '#b45581', '#d37420'][i]}"/><rect x="-2" y="-36" width="28" height="5" rx="2" fill="#233f38"/><circle cx="5" r="3" fill="#193e39"/><circle cx="19" r="3" fill="#193e39"/><path d="M7-22H18" stroke="white" stroke-width="4"/></g>`).join('')}
+<g class="loadParcel"><rect x="-14" y="-19" width="28" height="22" rx="6" fill="#f5d187" stroke="#70462e" stroke-width="2"/><path d="M-4-19H4V-10L0-13L-4-10Z" fill="white"/></g><g class="lorry"><ellipse cx="89" cy="14" rx="107" ry="5" fill="#152c2d" opacity=".35"/>
 <path fill="#1f3736" d="M-8-21H182V-2H-8Z"/>
-<path fill="#105344" d="M-8-82H113V-13H0L-18-34Z"/><path fill="#19855d" d="M0-85H110V-24H3L-6-40Z"/>
-<path d="M0-80H109M12-74V-31M99-74V-31" fill="none" stroke="#56bc81" stroke-width="5"/>
+<path fill="#105344" d="M-8-82H113V-13H0L-18-34Z"/><path class="truckPaint" fill="#19855d" d="M0-85H110V-24H3L-6-40Z"/>
+<path class="truckRail" d="M0-80H109M12-74V-31M99-74V-31" fill="none" stroke="#56bc81" stroke-width="5"/>
 <path d="M-15-74L-21-39-5-19" stroke="#f2a52b" fill="none" stroke-width="7"/>
 <g transform="translate(54 -53)" fill="#efffd7"><path id="recycleArm" d="M-17-11L-10-23Q-6-29 0-26L9-11 15-14 11 0 -3-4 3-7 -5-20 -10-9Z"/><use href="#recycleArm" transform="rotate(120)"/><use href="#recycleArm" transform="rotate(240)"/></g>
 <path d="M116-64Q116-69 122-69H155Q160-69 163-63L177-33 183-29V-9H116Z" fill="#ffb733"/><path d="M120-67H157L161-60H121Z" fill="#ffe08b"/>
