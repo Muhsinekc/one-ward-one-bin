@@ -63,7 +63,7 @@ function invitationNotice() {
         '</p>Check the details with your organiser before saving. This link does not verify staff access.</div>'
     : ''
 }
-let atlas, pendingArea, pulse
+let atlas, pendingArea, resumePoint, pulse
 if (hosted) pulse = await import('./pulse.js')
 const base = new URL(hosted ? './' : 'network.html', location.href).href
 function toast(s) {
@@ -85,7 +85,10 @@ function form(title, op, contents, button) {
 }
 function login(mode = 'signin') {
   atlas?.setAccount(null)
-  if (uid) pendingArea = null
+  if (uid) {
+    pendingArea = null
+    resumePoint = null
+  }
   pulse?.reset()
   demo = false
   data = null
@@ -172,6 +175,12 @@ async function refresh() {
     if (tab === 'Alerts' && !dialog.open) refresh().catch(fail)
   })
   draw()
+  if (resumePoint && !demo && data.area && !dialog.open) {
+    const resume = resumePoint
+    resumePoint = null
+    pendingArea = null
+    resume()
+  }
 }
 function preview() {
   if (hosted) {
@@ -1027,6 +1036,10 @@ async function click(b) {
     draw()
     return
   }
+  if (op === 'viewWardMap') {
+    atlas?.openHome()
+    return
+  }
   if (op === 'quick') {
     reportForm('publish')
     $('#editor [name=kind]').value = b.dataset.kind
@@ -1132,6 +1145,7 @@ async function click(b) {
     return
   }
   if (op === 'refresh') {
+    resumePoint = null
     atlas?.reload()
     return refresh()
   }
@@ -1586,13 +1600,39 @@ if (hosted) {
   const initAtlas = async () => {
     const { mountAtlas } = await import('./atlas.js')
     const { inScope, scopeName } = await import('./atlas-model.js')
+    const openPile = (pair) => {
+      reportForm('publish')
+      $('#editor h2').textContent = 'Report waste · ' + wardName(data.area)
+      const kind = $('#editor [name=kind]')
+      kind.closest('label').hidden = true
+      $('#editor [name=starts]').closest('label').hidden = true
+      $('#editor [name=mapPile]').required = true
+      $('#editor [name=message]').placeholder =
+        'What is piled up? Describe the nearest public landmark.'
+
+      if (validPin(pair)) setPin(pair)
+      else $('#editor [data-action=pin]').click()
+    }
     atlas = mountAtlas(client, {
-      report(scope) {
+      report(scope, pair) {
         if (demo) {
           toast('Sign in to report a waste pile. The preview is read-only.')
           return
         }
+        resumePoint = null
+        const resumeDraft = () => {
+          if (!validPin(pair)) return
+          const pickedAt = Date.now()
+          resumePoint = () => {
+            if (Date.now() - pickedAt > 600000 || !inScope(data.area, scope)) {
+              toast('Confirm your ward and select the public landmark again.')
+              return
+            }
+            openPile(pair)
+          }
+        }
         if (!uid || !data?.area) {
+          resumeDraft()
           pendingArea = scope
           if (data?.needsProfile && !invite) profile(false, scope)
           ;($('#joinWard') || root).scrollIntoView({ block: 'center' })
@@ -1614,22 +1654,20 @@ if (hosted) {
             )
           )
             return
+          resumeDraft()
           profile(false, scope)
           root.scrollIntoView({ block: 'start' })
           return
         }
-        reportForm('publish')
-        $('#editor h2').textContent = 'Report waste · ' + wardName(data.area)
-        const kind = $('#editor [name=kind]')
-        kind.closest('label').hidden = true
-        $('#editor [name=starts]').closest('label').hidden = true
-        $('#editor [name=mapPile]').required = true
-        $('#editor [name=message]').placeholder =
-          'What is piled up? Describe the nearest public landmark.'
-        $('#editor [data-action=pin]').click()
+        openPile(pair)
       },
-      bin() {
-        routeAction('resource', { dataset: {} }, null).catch(fail)
+      bin(scope, pair) {
+        if (data?.role !== 'admin' || !inScope(data.area, scope)) return
+        routeAction('resource', { dataset: {} }, null)
+          .then(() => {
+            if (validPin(pair)) setPin(pair)
+          })
+          .catch(fail)
       },
     })
     if (!demo && data?.area) atlas?.setAccount(data)

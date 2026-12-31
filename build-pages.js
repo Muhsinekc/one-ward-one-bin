@@ -120,6 +120,7 @@ for (const name of [
   'community.js',
   'atlas-model.js',
   'atlas.js',
+  'explorer.js',
   'atlas.css',
   'ward-logo.svg',
   'community.css',

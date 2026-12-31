@@ -956,3 +956,305 @@ body:has(.largeMap) {
     padding-inline: 3px;
   }
 }
+
+/* Navigation between the public map and smaller administrative areas */
+#areaTrail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+#areaTrail button {
+  color: #126748;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 0;
+}
+#areaTrail:not(:empty) + .mapBrow {
+  display: none;
+}
+#mapTools {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  display: flex;
+  gap: 6px;
+  max-width: calc(100% - 77px);
+  align-items: stretch;
+  z-index: 2;
+}
+#areaSearch,
+#mapTools button:not(#areaMatches button) {
+  height: 38px;
+  padding: 8px 12px;
+  background: white;
+  color: var(--navy);
+  border: 1px solid #153b481a;
+  border-radius: 9px;
+  box-shadow: 0 2px 7px #152f4424;
+  font-size: 13px;
+  font-weight: 750;
+  gap: 6px;
+}
+#areaSearch {
+  width: 190px;
+  min-width: 0;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+#areaSearch::placeholder {
+  color: #486368;
+}
+#mapTools button#areaBack {
+  padding: 8px;
+}
+#dropPin {
+  flex: none;
+  white-space: nowrap;
+}
+#mapTools #dropPin[aria-pressed='true'] {
+  background: #b9322a;
+  color: white;
+}
+#mapTools #dropPin[aria-pressed='false'] {
+  color: #9c302a;
+}
+#areaMatches {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  width: 296px;
+  max-width: calc(100vw - 80px);
+  max-height: min(290px, 31vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  padding: 6px;
+  background: #fff;
+  box-shadow: 0 4px 20px #153b483b;
+  color: #224359;
+  font-size: 13px;
+}
+#areaMatches button {
+  display: flex;
+  width: 100%;
+  padding: 9px 8px;
+  text-align: left;
+  justify-content: space-between;
+  border-radius: 6px;
+  border-bottom: 1px solid #eee;
+}
+#areaMatches button:hover,
+#areaMatches button:focus {
+  background: #e6f4ef;
+}
+#areaMatches button small {
+  white-space: nowrap;
+  font-size: 11px;
+}
+#atlasMap .jumpDot b {
+  display: block;
+  transform: translate(-50%, -50%);
+  background: #1c697c;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 1px 5px #12374838;
+}
+#atlas .stateJump span {
+  max-width: 172px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.regionHint {
+  font:
+    700 12px/1.4 Manrope,
+    Arial,
+    sans-serif;
+  border: 0;
+  color: #143a4c;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+#atlasMap .areaShape:focus {
+  outline: none;
+  stroke: #aa671c;
+}
+#atlasMap.pinning {
+  cursor: crosshair;
+}
+#atlasMap.pinning .atlasPin:not(.draftPin),
+#atlasMap.pinning .leaflet-interactive:not(.draftPin) {
+  pointer-events: none;
+}
+#pinHint {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  background: #133f50;
+  color: white;
+  padding: 8px 13px;
+  max-width: calc(100% - 110px);
+  width: max-content;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+#pinHint:not([hidden]) ~ .mapCaption,
+#pinHint:not([hidden]) ~ #placeLookup {
+  display: none;
+}
+#placeLookup {
+  top: 60px;
+}
+#tileNotice {
+  top: 113px;
+}
+#atlas .draftInfo button {
+  display: block;
+  padding-block: 8px;
+}
+@media (max-width: 700px) {
+  #mapTools {
+    top: 9px;
+    left: 9px;
+    gap: 4px;
+    max-width: calc(100% - 61px);
+  }
+  #mapTools #areaSearch,
+  #mapTools button:not(#areaMatches button) {
+    height: 35px;
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  #areaSearch {
+    width: 150px;
+  }
+  #mapTools button#areaBack {
+    padding: 5px;
+  }
+  #atlas #dropPin .lucide {
+    width: 15px;
+  }
+  #areaMatches {
+    max-height: min(28vh, 210px);
+  }
+  #placeLookup {
+    left: 9px;
+    top: 53px;
+    font-size: 11px;
+  }
+  #areaTrail button {
+    font-size: 11px;
+  }
+}
+@media (max-width: 365px) {
+  #mapTools #dropPin svg {
+    display: none;
+  }
+}
+.setupList {
+  border: 1px solid #d9e8de;
+  background: #f7fbf9;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 20px 0;
+}
+.setupList h3 {
+  margin: 0 0 10px;
+}
+.setupList ul {
+  list-style: none;
+  margin: 0 0 9px;
+  padding: 0;
+}
+.setupList li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 0;
+  border-top: 1px solid #dce9e0;
+  font-size: 13px;
+}
+.setupList li > span {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  font-weight: 800;
+  background: #ffe6c0;
+  color: #8a470c;
+  border-radius: 50%;
+}
+.setupList li.recorded > span {
+  background: #d6f0e0;
+  color: #116649;
+}
+.setupList button {
+  font-size: 12px;
+  font-weight: 800;
+  color: #0d6649;
+  line-height: 1.4;
+  min-height: 35px;
+}
+@media (max-width: 450px) {
+  .setupList {
+    padding: 10px;
+  }
+  .setupList li {
+    gap: 6px;
+  }
+  .setupList button {
+    max-width: 80px;
+  }
+}
+.mapKeys,
+#areaKey {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+}
+#areaKey {
+  gap: 6px;
+}
+#areaKey:before {
+  display: block;
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: #1c697c;
+  border-radius: 50%;
+}
+#atlasMap:has(.draftInfo) ~ #pinHint {
+  display: none;
+}
+#atlas #atlasMap .draftInfo button {
+  padding: 5px 0;
+}
+#atlasMap .draftInfo small {
+  font-size: 11px;
+}
+#atlasMap .leaflet-popup-content:has(.draftInfo) {
+  margin: 12px 20px 12px 13px;
+}
+#atlasMap .draftPin {
+  cursor: grab;
+}
+#atlasMap .draftPin:active {
+  cursor: grabbing;
+}
+@media (max-width: 500px) {
+  #atlas .draftInfo p {
+    margin: 2px 0;
+  }
+  #atlas .draftInfo button {
+    font-size: 12px;
+  }
+}

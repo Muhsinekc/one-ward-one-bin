@@ -51,6 +51,110 @@ export function snapshot(posts, now = Date.now()) {
     verified: count('Verified'),
   }
 }
+export function wardSetup(data, now = Date.now()) {
+  const admin = data.role === 'admin'
+  const bins = (data.resources || []).filter((r) => r.kind === 'Bin')
+  const pinned = bins.filter((r) => {
+    const match = /📍 (\d{1,2}\.\d{5}),(\d{1,2}\.\d{5})$/.exec(r.detail || '')
+    return (
+      match &&
+      +match[1] >= 6 &&
+      +match[1] <= 37.6 &&
+      +match[2] >= 68 &&
+      +match[2] <= 97.6
+    )
+  }).length
+  const slots = (data.resources || []).filter(
+    (r) => ['Route', 'Collection'].includes(r.kind) && Date.parse(r.slot) > now,
+  ).length
+  const team = admin
+    ? (data.team || []).filter((r) => r.role === 'crew').length
+    : null
+  const pending = admin
+    ? (data.cases || []).filter((r) => !r.response).length
+    : null
+  return {
+    admin,
+    managed: !!data.managed,
+    requested: !!data.requested,
+    team,
+    bins: bins.length,
+    pinned,
+    slots,
+    pending,
+  }
+}
+function setupPanel(data) {
+  const s = wardSetup(data)
+  const tab = (name, label = name) =>
+    '<button type="button" data-tab="' + name + '">' + label + ' →</button>'
+  const action = (name, label) =>
+    '<button type="button" data-action="' + name + '">' + label + ' →</button>'
+  const item = (done, label, link) =>
+    '<li class="' +
+    (done ? 'recorded' : 'needed') +
+    '"><span>' +
+    (done ? '✓' : '!') +
+    '</span><div>' +
+    label +
+    '</div>' +
+    link +
+    '</li>'
+  const role = s.managed
+    ? 'Verified ward administrator'
+    : s.requested
+      ? 'Admin request pending owner review'
+      : 'No verified ward administrator'
+  return (
+    '<section class="setupList"><h3>Ward setup</h3><ul>' +
+    item(
+      s.managed,
+      role,
+      s.admin
+        ? tab('Team')
+        : s.managed || s.requested
+          ? ''
+          : action('requestAdmin', 'Request review'),
+    ) +
+    (s.admin
+      ? item(
+          s.team > 0,
+          s.team ? s.team + ' approved crew' : 'No crew assigned',
+          tab('Team'),
+        )
+      : '') +
+    item(
+      s.pinned > 0,
+      s.bins
+        ? s.pinned + ' of ' + s.bins + ' bins mapped'
+        : 'No registered bins',
+      action('viewWardMap', 'Map'),
+    ) +
+    item(
+      s.slots > 0,
+      s.slots
+        ? 'Upcoming collection window recorded'
+        : 'No upcoming pickup window',
+      tab('Services'),
+    ) +
+    (s.admin
+      ? item(
+          !s.pending,
+          s.pending
+            ? s.pending + ' unresolved safety requests'
+            : 'No open safety requests',
+          tab('Safety'),
+        )
+      : '') +
+    '</ul><small>' +
+    (s.admin
+      ? 'Confirm actual service with the crew. Check flagged posts in Moderation before the shift.'
+      : s.requested
+        ? 'The project owner must verify your role privately. This request does not give staff access.'
+        : 'The coordinator manages bin locations and collection times.') +
+    '</small></section>'
+  )
+}
 export async function trialPanel(box, data, uid, base) {
   const w = data.area,
     admin = data.role === 'admin',
@@ -62,6 +166,7 @@ export async function trialPanel(box, data, uid, base) {
   box.innerHTML = `<section class="sheet trial"><span class="over">WARD TRIAL</span><h2></h2>
  <p>${admin ? 'Start with one collection route and a small group. Agree a pickup window and a fallback contact before sharing the invitation.' : crew ? 'Check My pickups while stationary. Confirm the landmark, time and destination. GPS is optional.' : data.managed ? 'Use a public landmark to report a real issue. Follow it in My posts and Alerts.' : 'No verified administrator yet. Treat reports as community observations. Collection is not guaranteed.'}</p>
  <a href="trial.html" target="_blank" rel="noopener">Open printable field guide ↗</a>
+ ${setupPanel(data)}
  <h3>${admin ? 'Ward handover' : crew ? 'My assignments' : 'My issue reports'}</h3>
  <div class="handover">${Object.entries({
    'Needs assignment': stats.open,

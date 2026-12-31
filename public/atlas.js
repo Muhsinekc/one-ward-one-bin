@@ -1,3 +1,4 @@
+import { explorer } from './explorer.js'
 import { states, norm } from './india.js'
 import {
   choices,
@@ -51,18 +52,20 @@ export function mountAtlas(client, callbacks) {
  <div id="exampleNotice" class="notice" hidden>Sample map · All pins and counts are fictional. <button id="leaveExample">Return to live data</button></div>
  <div class="atlasGrid">
  <section class="mapPanel">
- <div class="mapBar"><div><span class="mapBrow" id="mapBrow">COMMUNITY MAP</span><h1 id="focusLabel">India</h1></div>
+ <div class="mapBar"><div><div id="areaTrail"></div><span class="mapBrow" id="mapBrow">COMMUNITY MAP</span><h1 id="focusLabel">India</h1></div>
  <div class="layerTabs" aria-label="Map layers">
  <button data-layer="pile" aria-pressed="true"><i></i>Waste piles <b id="pileTotal"></b></button><button data-layer="bin" aria-pressed="false"><i></i>Bins <b id="binTotal"></b></button><button data-layer="both" aria-pressed="false">Both</button>
  </div></div>
  <div class="mapHost">
  <div id="atlasMap" aria-label="Waste locations in the selected area"></div>
+ <div id="mapTools"><button id="areaBack" title="Go up one area" aria-label="Go up one area" hidden>${icon('arrow-left')}</button><input id="areaSearch" type="search" autocomplete="off" aria-label="Find an area" aria-controls="areaMatches" placeholder="Find a state or UT"><button id="dropPin" title="Select a public landmark" aria-pressed="false">${icon('map-pin-plus')}<span>Drop pin</span></button><div id="areaMatches" hidden></div></div>
+ <div id="pinHint" role="status" hidden></div>
  <div class="mapControls"><button aria-label="Fit selected area" title="Fit selected area" id="refit">${icon('scan')}</button><button aria-label="Locate my device" title="Locate my device" id="findMe">${icon('locate-fixed')}</button><button aria-label="Expand map" title="Expand map" id="bigMap">${icon('expand')}</button></div>
  <button id="placeLookup" hidden>${icon('map-pin')}Find area on map</button>
  <div class="noMap" hidden id="tileNotice"></div>
  <div class="mapCaption" id="mapCaption"></div>
  </div>
- <div class="mapFooter"><span id="mapLegend"></span><span class="secondaryActions"><button id="sampleMap">Try sample map</button><a href="map.html">Find a place ↗</a></span></div>
+ <div class="mapFooter"><span class="mapKeys"><span id="mapLegend"></span><span id="areaKey" hidden></span></span><span class="secondaryActions"><button id="sampleMap">Try sample map</button><a href="map.html">Find a place ↗</a></span></div>
  </section>
  <aside class="statusSide">
  <section class="scopeCard">
@@ -85,6 +88,7 @@ export function mountAtlas(client, callbacks) {
     layer = 'pile',
     view,
     markers,
+    navigatorMap,
     here,
     stats,
     example = false,
@@ -166,6 +170,7 @@ export function mountAtlas(client, callbacks) {
   }
   async function updateArea(next) {
     const id = ++areaId
+    navigatorMap?.reset()
     if (view) view.closePopup()
     scope = Object.fromEntries(fields.map((k) => [k, next[k] || '']))
     bodies = []
@@ -279,11 +284,23 @@ export function mountAtlas(client, callbacks) {
     })
     tile.addTo(view)
     markers = L.layerGroup().addTo(view)
+    navigatorMap = explorer(view, {
+      choose,
+      selectors: selects,
+      escapeHTML: esc,
+      onPoint(which, pair) {
+        if (shell.classList.contains('largeMap')) el('bigMap').click()
+        action(which, pair)
+      },
+    })
     view.on('zoomend', drawPins)
     new ResizeObserver(() => view.invalidateSize({ animate: false })).observe(
       el('atlasMap'),
     )
-    el('refit').onclick = fit
+    el('refit').onclick = () => {
+      navigatorMap.reset()
+      display(true)
+    }
     el('bigMap').onclick = () => {
       const expanded = shell.classList.toggle('largeMap')
       el('bigMap').setAttribute(
@@ -293,8 +310,7 @@ export function mountAtlas(client, callbacks) {
       el('bigMap').innerHTML = icon(expanded ? 'minimize' : 'expand')
       icons(el('bigMap'))
       requestAnimationFrame(() => {
-        view.invalidateSize()
-        fit()
+        view.invalidateSize({ animate: false })
       })
     }
     window.addEventListener('keydown', (e) => {
@@ -524,47 +540,6 @@ export function mountAtlas(client, callbacks) {
           view.fitBounds(pos, { padding: [42, 42], maxZoom: 18 })
         })
     }
-    if (!scope.province && groups.size === 0 && loaded && !failed && !example) {
-      const zoom = view.getZoom()
-      const occupied = []
-      for (const state of [
-        'Kerala',
-        'Maharashtra',
-        'Delhi',
-        'Assam',
-        'Gujarat',
-        'West Bengal',
-        'Tamil Nadu',
-        'Karnataka',
-        'Rajasthan',
-        'Odisha',
-        'Madhya Pradesh',
-        'Uttar Pradesh',
-        'Punjab',
-        ...states,
-      ]) {
-        const pt = views[state]?.slice(0, 2)
-        if (!pt) continue
-        const xy = view.project(pt, zoom)
-        if (state.length > 18 && zoom < 5) continue
-        if (
-          occupied.some(
-            (p) => Math.abs(p.x - xy.x) < 112 && Math.abs(p.y - xy.y) < 37,
-          )
-        )
-          continue
-        occupied.push(xy)
-        const mark = L.marker(pt, {
-          icon: L.divIcon({
-            className: 'stateJump',
-            html: '<span>' + esc(state) + ' ›</span>',
-            iconSize: [1, 1],
-          }),
-          title: 'Explore ' + state,
-        })
-        mark.on('click', () => choose('province', state)).addTo(markers)
-      }
-    }
   }
   function focusPin(r) {
     el('placeList').close()
@@ -709,7 +684,11 @@ export function mountAtlas(client, callbacks) {
       (b) => key(b[0], 'council') === key(scope.council, 'council'),
     )
     const name = current?.[5]?.[key(scope.ward, 'ward')]?.[0]
-    el('focusLabel').textContent = scopeName(scope) + (name ? ' · ' + name : '')
+    const called =
+      scope.council && !scope.ward && current
+        ? pretty(scope.council, current[1])
+        : scopeName(scope)
+    el('focusLabel').textContent = called + (name ? ' · ' + name : '')
     const level = scope.ward
       ? 'Ward'
       : scope.council
@@ -849,6 +828,16 @@ export function mountAtlas(client, callbacks) {
             : 'Choose a state to explore'
           : count(pins().length) +
             (pins().length === 1 ? ' mapped location' : ' mapped locations')
+    if (!example && !unavailable && !pins().length) {
+      if (!scope.province)
+        el('mapCaption').textContent = 'Tap a state or search above'
+      else if (!scope.district)
+        el('mapCaption').textContent = 'Explore a district'
+      else if (!scope.council && bodies.length)
+        el('mapCaption').textContent = 'Choose a local body'
+      else if (scope.council && !scope.ward && selects[3].options.length > 1)
+        el('mapCaption').textContent = 'Choose a ward'
+    }
     el('mapLegend').innerHTML =
       (layer !== 'bin' ? '<span><i></i>Waste pile · approximate</span>' : '') +
       (layer !== 'pile'
@@ -859,8 +848,21 @@ export function mountAtlas(client, callbacks) {
           stats.unmapped +
           (stats.unmapped === 1 ? ' bin without a pin' : ' bins without pins')
         : '')
-    if (move) fit()
+    if (move && !navigatorMap?.isPlacing()) fit()
     else drawPins()
+    navigatorMap?.sync(
+      {
+        scope,
+        index,
+        bodies,
+        stats,
+        example,
+        pins: pins().map((r) => r.pin),
+        ready: !unavailable,
+        admin: !el('binAdd').hidden,
+      },
+      move,
+    )
     notice(
       example
         ? ''
@@ -893,13 +895,13 @@ export function mountAtlas(client, callbacks) {
       }
     }
   }
-  function action(which) {
+  function action(which, pair) {
     if (example) {
       notice('This is a sample map. Return to live data before reporting.')
       shell.scrollIntoView()
       return
     }
-    callbacks[which](scope)
+    callbacks[which](scope, pair)
   }
   document
     .querySelectorAll('[data-report-pile]')
@@ -919,6 +921,7 @@ export function mountAtlas(client, callbacks) {
     await updateArea(scope)
   }
   initMap()
+  if (!view) el('mapTools').hidden = true
   areaOptions()
   display(true)
   initDirectory()
@@ -931,6 +934,10 @@ export function mountAtlas(client, callbacks) {
   })
   return {
     reload,
+    openHome() {
+      if (account) el('homeScope').click()
+      shell.scrollIntoView({ block: 'start' })
+    },
     pickerView() {
       if (!view || example || !account || !inScope(account.area, scope))
         return ''

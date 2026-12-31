@@ -9,6 +9,8 @@ const shell = [
   'community.js',
   'atlas-model.js',
   'atlas.js',
+  'explorer.js',
+  'areas/india.json',
   'atlas.css',
   'ward-logo.svg',
   'places/index.json',
