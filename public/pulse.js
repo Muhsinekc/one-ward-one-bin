@@ -217,6 +217,11 @@ export async function panel(box, tab, data, demo, uid) {
       pending = false
     }
   }
+  if (!demo && data.role === 'resident') {
+    status.textContent =
+      'Vehicle positions are restricted to assigned crew and ward administrators.'
+    return
+  }
   poll()
   if (!demo) timer = setInterval(poll, 20000)
   if (demo || data.role !== 'crew') return
@@ -229,7 +234,7 @@ export async function panel(box, tab, data, demo, uid) {
     btn = document.createElement('button'),
     msg = document.createElement('p')
   label.textContent =
-    'Only while on duty in a vehicle. Your approximate location will be visible to anyone who joins this ward. Stop before leaving the route. Updates expire after two minutes.'
+    'Only while on duty in a vehicle. Your approximate location will be visible to you and verified ward administrators. Stop before leaving the route. Updates expire after two minutes.'
   for (const job of jobs) select.add(new Option('Pickup #' + job.id, job.id))
   label.append(select)
   msg.id = 'crewStatus'

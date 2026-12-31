@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sort it · One Ward One Bin</title>
+    <link rel="stylesheet" href="home.css" />
+    <script type="module" src="sort.js"></script>
+  </head>
+  <body class="fieldGuide">
+    <main id="sortGame">
+      <a href="./">← One Ward One Bin</a>
+      <p>LEARN BY PLAYING</p>
+      <h1>Where does it go?</h1>
+      <p>
+        Drag the item or tap its bin. Colours are examples. Follow your local
+        collection rules.
+      </p>
+      <progress max="8" value="0"></progress>
+      <p id="item" draggable="true" aria-live="polite"></p>
+      <section id="targets"></section>
+      <p role="status"></p>
+      <button hidden id="again">Play again</button>
+    </main>
+  </body>
+</html>

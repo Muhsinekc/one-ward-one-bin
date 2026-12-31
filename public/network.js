@@ -1,3 +1,4 @@
+import { trends, totals, metrics, safety, directory } from './extras.js'
 import { invitation, wardName, pending, trialPanel, blocked } from './trial.js'
 import { street } from './ward-scene.js'
 import { locationFields } from './india.js'
@@ -98,7 +99,7 @@ function login(mode = 'signin') {
 function profile(useInvite = false) {
   const w = { ...(data?.profile || {}), ...(useInvite ? invite : {}) }
   root.innerHTML = `<div class="sheet slim"><span class="over">YOUR WARD</span><h2>Choose your community</h2>${useInvite ? invitationNotice() : ''}<p class="muted">Use the official spelling for each field. Members select their own ward. Do not include a street address.</p>
- <form data-op="profile">${field('Display name', 'name', w.name, 'maxlength="48"')}${locationFields(w, true)}${field('Ward number or name', 'ward', w.ward, 'maxlength="64"')}${send('Save and open ward')}${w.name ? action('refresh', 'Cancel') : ''}</form><p id="authError" class="bad"></p></div>`
+ <form data-op="profile">${field('Display name', 'name', w.name, 'maxlength="48"')}<label>Short bio<input name="bio" maxlength="240" value="${esc(w.bio)}"></label><label>Public profile photo<input type="file" name="portrait" accept="image/jpeg,image/png"></label>${w.avatar ? '<label><input type="checkbox" name="removePhoto" value="yes"> Remove current photo</label>' : ''}<small>Choose a public name and avoid private details. <a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a></small>${locationFields(w, true)}${field('Ward number or name', 'ward', w.ward, 'maxlength="64"')}${send('Save and open ward')}${w.name ? action('refresh', 'Cancel') : ''}</form><p id="authError" class="bad"></p></div>`
 }
 async function rpc(op, args = {}) {
   if (demo) throw Error('This is a read-only preview.')
@@ -117,6 +118,18 @@ async function refresh() {
   data = result
   if (data.needsProfile) return profile(!!invite)
   if (invite && !pending(invite, data.profile)) clearInvite()
+  if (hosted && /^#bin=\d+$/.test(location.hash)) {
+    tab = 'Services'
+    const id = location.hash.slice(5)
+    history.replaceState(null, '', base)
+    setTimeout(() => {
+      const row = document.getElementById('resource-' + id)
+      if (row) {
+        row.scrollIntoView({ block: 'center' })
+        row.classList.add('selectedBin')
+      } else toast('This bin is unavailable in your current ward.')
+    }, 50)
+  }
   area = data.area.id
   pulse?.connect(client, uid, area, toast, () => {
     if (tab === 'Alerts' && !dialog.open) refresh().catch(fail)
@@ -172,6 +185,7 @@ function draw() {
   const verified = issues.filter((p) => p.stage === 'Verified')
   const labels = [
     'Feed',
+    ...(!demo ? ['Safety', 'Services', 'Impact'] : []),
     ...(hosted && !demo ? ['Ward trial'] : []),
     ...(role === 'crew' ? ['My pickups'] : []),
     'Issues',
@@ -207,7 +221,25 @@ function draw() {
      : ''
  }
  ${demo ? '' : '<div class="sheet"><strong>' + (data.managed ? 'Admin verified by project owner' : 'Community ward · no verified admin') + '</strong><div class="toolsRow">' + (!data.managed ? (data.requested ? 'Verification pending' : action('requestAdmin', 'Request admin verification')) : '') + (hosted ? action('backupInfo', 'Account recovery') : '') + '</div><small>Use Report to flag harassment, spam, personal details or an unsafe comment. Reports are reviewed by ward admins when available. Never share private documents or recovery codes.</small></div>'}
- <div class="filters" ${['Team', 'Alerts', 'Live map', 'Rankings', 'Ward trial', 'My pickups'].includes(tab) ? 'hidden' : ''}><input type="search" aria-label="Search ward" placeholder="Search ward posts" value="${esc(query)}"><select aria-label="Collection stage" id="stage"><option value="">All stages</option>${['Reported', 'Assigned', 'Collected', 'Verified'].map((s) => '<option ' + (filter === s ? 'selected' : '') + '>' + s + '</option>').join('')}</select>${tab === 'Operations' ? action('export', 'Export CSV') : ''}</div>
+ <div class="filters" ${['Services', 'Impact', 'Safety', 'Team', 'Alerts', 'Live map', 'Rankings', 'Ward trial', 'My pickups'].includes(tab) ? 'hidden' : ''}><input type="search" aria-label="Search ward" placeholder="Search ward posts" value="${esc(query)}"><select aria-label="Collection stage" id="stage"><option value="">All stages</option>${['Reported', 'Assigned', 'Collected', 'Verified'].map((s) => '<option ' + (filter === s ? 'selected' : '') + '>' + s + '</option>').join('')}</select>${tab === 'Operations' ? action('export', 'Export CSV') : ''}</div>
+${
+  !demo && tab === 'Feed'
+    ? '<div class="toolsRow">' +
+      trends(posts)
+        .map(
+          ([tag, total]) =>
+            '<button type="button" data-action="tag" data-item="' +
+            esc(tag) +
+            '">' +
+            esc(tag) +
+            ' · ' +
+            total +
+            '</button>',
+        )
+        .join('') +
+      '</div>'
+    : ''
+}
  <div id="entries"></div>
  ${demo ? '' : '<p class="muted">Your member ID · ' + esc(uid) + '<br>Share this ID with your ward administrator only when requesting a crew role. Ward ID · ' + w.id + '</p>'}`
   list()
@@ -249,6 +281,18 @@ function matching() {
 function list() {
   const box = $('#entries')
   pulse?.leaveMap()
+  if (tab === 'Services') {
+    box.innerHTML = directory(data, uid)
+    return
+  }
+  if (tab === 'Safety') {
+    box.innerHTML = safety(data, uid)
+    return
+  }
+  if (tab === 'Impact') {
+    box.innerHTML = metrics(data, uid)
+    return
+  }
   if (tab === 'Ward trial') return trialPanel(box, data, uid, base)
   if (tab === 'My pickups') {
     const jobs = matching()
@@ -350,6 +394,230 @@ function postText(message) {
     '" target="_blank" rel="noopener">📍 View public location ↗</a>'
   )
 }
+async function upload(file, avatar = false) {
+  if (file.size > 31457280) throw Error('File exceeds 30 MB.')
+  let body = file
+  if (file.type.startsWith('image/')) {
+    const img = await createImageBitmap(file)
+    const canvas = document.createElement('canvas')
+    const scale = Math.min(
+      1,
+      (avatar ? 384 : 1920) / Math.max(img.width, img.height),
+    )
+    canvas.width = Math.max(1, Math.round(img.width * scale))
+    canvas.height = Math.max(1, Math.round(img.height * scale))
+    const ctx = canvas.getContext('2d', { alpha: false })
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    img.close()
+    body = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.86),
+    )
+    if (!body) throw Error('Unable to prepare photo')
+  }
+  const { data, error } = await client.functions.invoke('ward-media', {
+    body,
+    headers: { 'Content-Type': body.type },
+  })
+  if (error || !data?.path)
+    throw Error(
+      error?.context?.status === 429
+        ? 'Pilot storage limit reached. Try a smaller file or post text only.'
+        : 'Upload failed. Check the connection and use a valid photo, MP4 or WebM.',
+    )
+  return data.path
+}
+async function discard(path) {
+  if (path && path.startsWith(uid + '/'))
+    await client.functions.invoke('ward-media', { body: { discard: path } })
+}
+function mediaButton(path, label) {
+  return (
+    '<div data-media="' + esc(path) + '">' + action('media', label) + '</div>'
+  )
+}
+function eventText(p, h) {
+  const parent = p.history.find((x) => x.id === h.parent)
+  const item = ' data-item="' + h.id + '"'
+  return (
+    '<div class="traceLine">' +
+    (h.parent
+      ? '<blockquote>↳ ' +
+        esc(parent?.note?.slice(0, 95) || 'Earlier comment') +
+        '</blockquote>'
+      : '') +
+    '<b>' +
+    esc(h.name || 'Former member') +
+    ' · ' +
+    esc(h.kind) +
+    '</b><p>' +
+    esc(h.note) +
+    '</p><small>' +
+    date(h.created) +
+    '</small>' +
+    (h.kind === 'Comment' && !demo
+      ? '<div class="toolsRow"><button type="button" data-action="reply"' +
+        item +
+        '>Reply</button>' +
+        (h.mine
+          ? '<button type="button" data-action="editComment"' +
+            item +
+            '>Edit comment</button>'
+          : '') +
+        '</div>'
+      : '') +
+    '</div>'
+  )
+}
+async function compare(p) {
+  const { data: urls, error } = await client.storage
+    .from('ward-media')
+    .createSignedUrls([p.media, p.after_photo], 300)
+  if (error || urls.some((x) => !x.signedUrl)) throw Error('Photos unavailable')
+  dialog.innerHTML =
+    action('close', 'Close') +
+    '<h2>Before / after</h2><div class="compare"><img alt="Before"><img alt="After"></div><label>Slide to reveal the after photo<input type="range" min="0" max="100" value="50"></label>'
+  const imgs = dialog.querySelectorAll('img')
+  imgs.forEach((el, i) => (el.src = urls[i].signedUrl))
+  const slider = dialog.querySelector('input')
+  slider.oninput = () =>
+    (imgs[1].style.clipPath = 'inset(0 ' + (100 - slider.value) + '% 0 0)')
+  slider.oninput()
+  dialog.showModal()
+}
+function exportTotals() {
+  const rows = totals(data.posts)
+  if (!rows.length)
+    return toast('Monthly totals require at least five reports per month.')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(
+    new Blob([['Month,Issues,Verified,Verified kg', ...rows].join('\r\n')], {
+      type: 'text/csv',
+    }),
+  )
+  a.download = 'monthly-totals.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500)
+}
+async function routeAction(op, b, p) {
+  const item = b.dataset.item
+  const hidden = '<input type="hidden" name="item" value="' + esc(item) + '">'
+  const select = (names) =>
+    '<label>Category<select name="kind">' +
+    names.map((n) => '<option>' + n + '</option>').join('') +
+    '</select></label>'
+  active = p || null
+  if (op === 'totals') return exportTotals()
+  if (op === 'binQR') {
+    const { default: qrcode } = await import('./qr.js')
+    const qr = qrcode(0, 'M')
+    qr.addData(base + '#bin=' + Number(item))
+    qr.make()
+    dialog.innerHTML =
+      action('close', 'Close') +
+      '<h2>Bin #' +
+      Number(item) +
+      '</h2><p>Scan and sign in to the same ward to report its level.</p>' +
+      qr.createSvgTag({ cellSize: 5, scalable: true })
+    dialog.showModal()
+    return
+  }
+  if (op === 'compare') return compare(p)
+  if (op === 'erase')
+    return form(
+      'Permanently delete account',
+      'confirmErase',
+      '<label>Type DELETE to remove this account. Confirm your passkey next.<input name="confirm" required pattern="DELETE" autocomplete="off"></label>',
+      'Delete permanently',
+    )
+  if (op === 'signOthers') {
+    const { error } = await client.auth.signOut({ scope: 'others' })
+    if (error) throw error
+    toast('Other sessions signed out.')
+    return refresh()
+  }
+  if (op === 'case')
+    return form(
+      'Private request',
+      op,
+      select(['Privacy', 'Complaint', 'Appeal', 'Account help']) + note,
+      'Submit privately',
+    )
+  if (op === 'resource')
+    return form(
+      'Service directory',
+      op,
+      select([
+        'Bin',
+        'Vehicle',
+        'Route',
+        'Recycling centre',
+        'Collection',
+        'Organisation',
+      ]) +
+        field('Public name', 'title', '', 'maxlength="80"') +
+        '<label>Window start or expected arrival · IST<input name="when" type="datetime-local"></label><small>For routes, list stops in order. Publish only verified public information. Never include private addresses, phone numbers or vehicle plates.</small>' +
+        note,
+      'Publish entry',
+    )
+  if (op === 'retire')
+    return form('Remove this service entry?', op, hidden, 'Remove')
+  if (op === 'capacity')
+    return form(
+      'Update bin #' + item,
+      op,
+      hidden + select(['Empty', 'Half full', 'Full', 'Overflowing']),
+      'Save observation',
+    )
+  if (op === 'respond')
+    return form('Respond to request', op, hidden + note, 'Reply privately')
+  if (op === 'ban')
+    return form(
+      'Suspend posting in this ward',
+      op,
+      '<small>Members can appeal through Safety.</small>' + note,
+      'Suspend',
+    )
+  if (op === 'editPost' || op === 'editComment') {
+    const text =
+      op === 'editPost'
+        ? p.message
+        : p.history.find((x) => String(x.id) === item)?.note
+    return form(
+      'Edit text',
+      op,
+      hidden +
+        '<label>Text<textarea name="message" required maxlength="' +
+        (op === 'editPost' ? 1500 : 500) +
+        '">' +
+        esc(text) +
+        '</textarea></label>',
+      'Save changes',
+    )
+  }
+  if (op === 'reply')
+    return form(
+      'Reply',
+      'comment',
+      '<input type="hidden" name="parent" value="' + esc(item) + '">' + note,
+      'Reply',
+    )
+  if (op === 'after')
+    return form(
+      'Add after photo',
+      op,
+      '<label>Public landmark only<input required type="file" accept="image/jpeg,image/png" name="afterFile"></label>',
+      'Save photo',
+    )
+  if (op === 'startShift' || op === 'endShift') {
+    if (op === 'endShift') await pulse?.stop()
+    await rpc('shift', { state: op === 'startShift' ? 'start' : 'end' })
+  } else if (['unmute', 'restoreMember'].includes(op))
+    await rpc(op, { target: item })
+  else await rpc(op, { id: p?.id || Number(item) })
+  return refresh()
+}
 function card(p) {
   const mine = p.author === uid,
     issue = p.kind === 'Issue',
@@ -380,14 +648,44 @@ function card(p) {
       if (p.reasons?.length) ops += action('dismiss', 'Dismiss reports')
     }
   }
+  if (!demo) {
+    if (mine && p.stage === 'Reported') ops += action('editPost', 'Edit')
+    if (
+      mine &&
+      issue &&
+      p.stage === 'Assigned' &&
+      Date.parse(p.scheduled) < Date.now()
+    )
+      ops += action('escalate', 'Escalate missed pickup')
+    if (!mine && p.author)
+      ops +=
+        action('mute', 'Mute') +
+        action('block', 'Block') +
+        (admin ? action('ban', 'Suspend posting') : '')
+    if ((admin || mine) && !p.after_photo)
+      ops += action('after', 'Add after photo')
+    if (p.kind === 'Cleanup' && Date.parse(p.starts) > Date.now())
+      ops += action('attend', p.joined ? 'Leave cleanup' : 'Join cleanup')
+    ops +=
+      '<a target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' +
+      encodeURIComponent(
+        'One Ward One Bin · See post #' + p.id + ' in your ward: ' + base,
+      ) +
+      '">WhatsApp ↗</a>'
+  }
   return `<div class="sheet" data-id="${p.id}"><div class="between"><strong>#${p.id} · ${esc(p.name)}</strong><span class="chip ${p.stage}">${issue ? p.stage : p.kind}</span></div>
  ${p.hidden ? '<strong>Hidden from residents</strong>' : ''}
  ${admin && p.reasons?.length ? '<p class="bad">Reports · ' + p.reasons.map(esc).join(' · ') + '</p>' : ''}
- ${blocked(p) ? '<strong class="bad">Returned · Needs reassignment</strong>' : ''}<small>${date(p.created)}</small><p class="text">${postText(p.message)}</p>
+${p.avatar ? mediaButton(p.avatar, 'Profile photo') : ''}${p.bio ? '<small>' + esc(p.bio) + '</small>' : ''}
+ ${p.starts ? '<p>Cleanup · ' + date(p.starts) + ' IST · ' + p.participants + ' attending</p>' : ''}
+ ${p.edited ? '<small>Edited · ' + date(p.edited) + '</small>' : ''}
+ ${p.stream && p.stream !== 'Unspecified' ? '<small>' + esc(p.stream) + '</small>' : ''}
+  ${blocked(p) ? '<strong class="bad">Returned · Needs reassignment</strong>' : ''}<small>${date(p.created)}</small><p class="text">${postText(p.message)}</p>
  ${p.media ? '<div data-media="' + esc(p.media) + '">' + action('media', /\.(webm|mp4)$/.test(p.media) ? '▶ Load video' : 'Load photo') + '</div>' : ''}
+ ${p.after_photo ? mediaButton(p.after_photo, 'After photo') + (/\.(jpg|png)$/.test(p.media) ? action('compare', 'Compare before / after') : '') : ''}
  ${p.scheduled ? '<p class="traceLine">' + esc(p.crew_name) + ' · ' + date(p.scheduled) + (p.stage === 'Assigned' && new Date(p.scheduled) < new Date() ? ' · Overdue' : '') + '</p>' : ''}
  ${p.kg ? '<p>' + p.kg + ' kg · ' + esc(p.destination) + '</p>' : ''}
- ${p.history.length ? '<details><summary>Activity (' + p.history.length + ')</summary>' + p.history.map((h) => '<p class="traceLine"><b>' + esc(h.name || 'Former member') + ' · ' + esc(h.kind) + '</b><br>' + esc(h.note) + '<br><small>' + date(h.created) + '</small></p>').join('') + '</details>' : ''}
+ ${p.history.length ? '<details><summary>Activity (' + p.history.length + ')</summary>' + p.history.map((h) => eventText(p, h)).join('') + '</details>' : ''}
  ${demo ? '' : '<div class="toolsRow">' + ops + action('like', (p.liked ? 'Unlike' : 'Like') + ' · ' + p.likes) + action('comment', 'Comment') + action('save', p.saved ? 'Unsave' : 'Save') + (!mine && p.author ? action('follow', p.following ? 'Unfollow' : 'Follow') : '') + (admin || (mine && p.stage === 'Reported') ? action('delete', 'Delete', 'danger') : '') + '</div>'}</div>`
 }
 let active,
@@ -448,9 +746,9 @@ function reportForm(op, p) {
     return form(
       'Post to this ward',
       op,
-      '<label>Type<select name="kind"><option>Issue</option><option>Cleanup</option><option>Discussion</option><option>Idea</option></select></label><label>Message<textarea name="message" rows="4" maxlength="1500" required></textarea></label><div class="pinTools">' +
+      '<label>Type<select name="kind"><option>Issue</option><option>Cleanup</option><option>Discussion</option><option>Idea</option></select></label><label>Waste stream<select name="stream"><option>Unspecified</option><option>Wet</option><option>Dry</option><option>Sanitary</option><option>Special</option><option>Mixed</option></select></label><label>Cleanup date and time · IST (for Cleanup only)<input type="datetime-local" name="starts"></label><label>Message<textarea name="message" rows="4" maxlength="1500" required></textarea></label><div class="pinTools">' +
         action('pin', 'Choose a public place on the map') +
-        '<output id="chosen"></output><span id="clearPin"></span></div><div id="picker"></div><label>Photo or video · up to 30 MB<input name="file" type="file" accept="image/png,image/jpeg,video/mp4,video/webm"></label><div id="attachment"></div><small>Visible to members who select this ward. Avoid personal addresses, faces and identifying details. Original files may contain location metadata.</small>',
+        '<output id="chosen"></output><span id="clearPin"></span></div><div id="picker"></div><label>Photo or video · up to 30 MB<input name="file" type="file" accept="image/png,image/jpeg,video/mp4,video/webm"></label><div id="attachment"></div><small>Visible to members who select this ward. Avoid personal addresses, faces and identifying details. Photos are redrawn before upload. Videos may contain location metadata. Remove it before posting.</small>',
       'Publish',
     )
   if (op === 'crew')
@@ -565,6 +863,11 @@ function exportCSV() {
 }
 async function click(b) {
   const op = b.dataset.action
+  if (op === 'tag') {
+    query = b.dataset.item
+    draw()
+    return
+  }
   if (op === 'joinWard') {
     pulse?.leaveMap()
     return profile(true)
@@ -647,6 +950,34 @@ async function click(b) {
   const p = data?.posts?.find(
     (x) => x.id === Number(b.closest('[data-id]')?.dataset.id),
   )
+  if (
+    [
+      'totals',
+      'binQR',
+      'compare',
+      'erase',
+      'signOthers',
+      'case',
+      'resource',
+      'capacity',
+      'retire',
+      'respond',
+      'ban',
+      'editPost',
+      'editComment',
+      'reply',
+      'after',
+      'startShift',
+      'endShift',
+      'unmute',
+      'restoreMember',
+      'mute',
+      'block',
+      'attend',
+      'escalate',
+    ].includes(op)
+  )
+    return routeAction(op, b, p)
   if (['save', 'like', 'follow'].includes(op)) {
     await rpc(op, { id: p.id })
     return refresh()
@@ -662,19 +993,32 @@ async function authenticate(op, extra = {}) {
     })
     if (error)
       throw Error(
-        error.context?.status === 429
-          ? 'Too many requests. Try again in five minutes.'
-          : 'Passkey verification failed. Try signing in again with your saved passkey.',
+        error.context?.status === 409
+          ? 'Hand over staff duties before deleting the account.'
+          : error.context?.status === 429
+            ? 'Too many requests. Try again in five minutes.'
+            : 'Passkey verification failed. Try signing in again with your saved passkey.',
       )
     return data
   }
-  const { id, options } = await request({ kind: op })
+  const { id, options } = await request({
+    kind: op,
+    eraseFor: extra.eraseFor,
+    backupFor: extra.backupFor,
+  })
   const response = await (
     op === 'register'
       ? window.SimpleWebAuthnBrowser.startRegistration
       : window.SimpleWebAuthnBrowser.startAuthentication
   )({ optionsJSON: options })
   const session = await request({ kind: op, id, response, ...extra })
+  if (extra.eraseFor) {
+    if (!session.erased) throw Error('Account deletion not confirmed')
+    dialog.close()
+    await client.auth.signOut({ scope: 'local' })
+    location.replace(base)
+    return
+  }
   if (extra.backupFor) {
     dialog.innerHTML =
       '<h2>Save your recovery code</h2><p>Store it in a safe place away from this device. Anyone with it can take over your account. It will not be shown again.</p><textarea readonly rows="4" aria-label="Recovery code">' +
@@ -691,6 +1035,13 @@ async function authenticate(op, extra = {}) {
 async function submit(f) {
   const op = f.dataset.op
   const d = Object.fromEntries(new FormData(f))
+  if (op === 'confirmErase' && d.confirm === 'DELETE')
+    return authenticate('login', { eraseFor: uid })
+  if (op === 'resource' && d.when) d.when += ':00+05:30'
+  if (op === 'after') {
+    d.photo = await upload(d.afterFile)
+    delete d.afterFile
+  }
   if (op === 'createCode') return authenticate('login', { backupFor: uid })
   if (op === 'replaceKey') {
     const recovery = d.recovery.trim().toLowerCase()
@@ -725,7 +1076,11 @@ async function submit(f) {
     return init()
   }
   if (op === 'profile') {
+    if (d.portrait?.size && !d.removePhoto)
+      d.avatar = await upload(d.portrait, true)
+    delete d.portrait
     await rpc('profile', d)
+    if (d.avatar || d.removePhoto) await discard(data?.profile?.avatar)
     clearInvite()
     await pulse?.stop()
     area = null
@@ -745,6 +1100,7 @@ async function submit(f) {
           (d.message.length - 1500) +
           ' characters to include the pin.',
       )
+    if (d.starts) d.starts += ':00+05:30'
     const file = d.file
     delete d.file
     if (file?.size) {
@@ -767,17 +1123,12 @@ async function submit(f) {
       }[file.type]
       if (!ext || file.size > 31457280)
         throw Error('Choose a JPG, PNG, MP4 or WebM file up to 30 MB.')
-      d.media = uid + '/' + crypto.randomUUID() + '.' + ext
-      const { error } = await client.storage
-        .from('ward-media')
-        .upload(d.media, file, { contentType: file.type })
-      if (error) throw error
+      d.media = await upload(file)
     }
     try {
       await rpc(op, d)
     } catch (e) {
-      if (d.media && e.code)
-        await client.storage.from('ward-media').remove([d.media])
+      if (d.media && e.code) await discard(d.media)
       throw e
     }
     tab = 'Feed'
@@ -803,7 +1154,8 @@ async function submit(f) {
       target: d.target || active?.target,
     })
     if (op === 'delete' && active.media && active.author === uid)
-      await client.storage.from('ward-media').remove([active.media])
+      await discard(active.media)
+    if (op === 'delete' && active.after_photo) await discard(active.after_photo)
   }
   dialog.close()
   await refresh()

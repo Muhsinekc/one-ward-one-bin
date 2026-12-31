@@ -80,7 +80,7 @@ writeFileSync(
     )
     .replace(
       '<span aria-current="page">Shared ward network</span>',
-      '<a href="#workspace">My ward ↓</a><a href="trial.html">Field guide</a><button id="install">Install app</button>',
+      '<a href="#workspace">My ward ↓</a><a href="trial.html">Field guide</a><a href="sort.html">Play & learn</a><a href="privacy.html">Privacy</a><button id="install">Install app</button>',
     )
     .replace(
       '<script defer src="/supabase.js"',
@@ -107,6 +107,10 @@ copy(
 )
 copy('node_modules/@simplewebauthn/browser/LICENSE.md', 'passkeys-LICENSE.md')
 for (const name of [
+  'extras.js',
+  'privacy.html',
+  'sort.html',
+  'sort.js',
   'trial.html',
   'trial.js',
   'home.js',

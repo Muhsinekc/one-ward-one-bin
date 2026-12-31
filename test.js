@@ -425,3 +425,35 @@ test('Trial handover separates returned stops from completed work', async () => 
     },
   )
 })
+
+test('Ward trends ignore hidden issues and suppress small exports', async () => {
+  const { summary, totals, trends } = await import('./public/extras.js')
+  const p = {
+    kind: 'Issue',
+    stream: 'Wet',
+    created: '2026-01-31T20:00:00Z',
+    message: '#Clean #clean',
+    stage: 'Verified',
+    kg: 2,
+    history: [],
+  }
+  assert.deepEqual(trends([p, { ...p, hidden: true }]), [['#clean', 1]])
+  assert.equal(summary([p, { ...p, hidden: true }]).kg, '2.00')
+  assert.deepEqual(totals([p]), [])
+  assert.deepEqual(totals(Array(5).fill(p)), ['2026-02,5,5,10.00'])
+})
+test('Cloud media rejects mismatched formats, truncated clips and text', async () => {
+  const { inspect } = await import('./supabase/functions/ward-media/inspect.js')
+  for (const mime of ['image/jpeg', 'video/mp4', 'video/webm', 'image/svg+xml'])
+    assert.throws(() => inspect(new Uint8Array(112), mime))
+  assert.throws(() => inspect(readFileSync('public/app-192.png'), 'image/jpeg'))
+})
+test('Cloud client has no direct storage write and public build includes privacy controls', () => {
+  const js = readFileSync('docs/network.js', 'utf8')
+  assert.doesNotMatch(js, /\.upload\(/)
+  for (const file of ['privacy.html', 'extras.js', 'sort.js', 'sort.html'])
+    assert.equal(
+      readFileSync('docs/' + file, 'utf8'),
+      readFileSync('public/' + file, 'utf8'),
+    )
+})

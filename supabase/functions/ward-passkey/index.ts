@@ -48,9 +48,26 @@ Deno.serve(async (req) => {
     return reply({}, 400)
   let stage = 'request'
   try {
-    const { kind, id, response, recovery, backupFor } = await req.json()
+    const { kind, id, response, recovery, backupFor, eraseFor } =
+      await req.json()
     if (kind !== 'register' && kind !== 'login') return reply({}, 400)
+    const purpose = eraseFor
+      ? 'erase'
+      : backupFor
+        ? 'backup'
+        : recovery
+          ? 'recover'
+          : 'signin'
     if (!id) {
+      const remote =
+        req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+      const source = await hash(
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')! +
+          '|' +
+          Math.floor(Date.now() / 3600000) +
+          '|' +
+          remote,
+      )
       stage = 'challenge'
       const options =
         kind === 'register'
@@ -72,14 +89,14 @@ Deno.serve(async (req) => {
         await sql`select pg_advisory_xact_lock(702134)`
         await sql`delete from owob.challenges where created < now()-interval '5 minutes'`
         const [r] =
-          await sql`insert into owob.challenges(challenge,kind) select ${options.challenge},${kind} where (select count(*) from owob.challenges where kind=${kind}) < ${kind === 'register' ? 40 : 200} returning id`
+          await sql`insert into owob.challenges(challenge,kind,source,purpose) select ${options.challenge},${kind},${source},${purpose} where (select count(*) from owob.challenges where source=${source} and kind=${kind})<${kind === 'register' ? 15 : 45} and (select count(*) from owob.challenges where kind=${kind}) < ${kind === 'register' ? 40 : 200} returning id`
         return r
       })
       return row ? reply({ id: row.id, options }) : reply({}, 429)
     }
     stage = 'consume'
     const [challenge] =
-      await db`update owob.challenges set used=true where id=${id} and kind=${kind} and not used and created>now()-interval '3 minutes' returning challenge`
+      await db`update owob.challenges set used=true where id=${id} and kind=${kind} and (purpose=${purpose} or (purpose='signin' and ${purpose} in ('backup','recover'))) and not used and created>now()-interval '3 minutes' returning challenge`
     if (!challenge || typeof response?.id !== 'string') return reply({}, 401)
     const expected = {
       response,
@@ -153,6 +170,30 @@ Deno.serve(async (req) => {
         await db`update owob.passkeys set counter=${result.authenticationInfo.newCounter} where credential=${response.id} and counter=${key.counter} returning person`
       if (!updated.length) return reply({}, 401)
       uid = key.person
+      if (eraseFor) {
+        if (eraseFor !== uid || backupFor) return reply({}, 403)
+        const [staff] = await db`select 1 from owob.staff where person=${uid}`
+        if (staff) return reply({ handover: true }, 409)
+        await db`select owob.erase_member(${uid})`
+        const objects =
+          await db`select path from owob.uploads where person=${uid}`
+        const service = createClient(
+          url,
+          Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+          authOptions,
+        )
+        for (const bucket of ['ward-media', 'ward-recovery']) {
+          for (let i = 0; i < objects.length; i += 100) {
+            const removed = await service.storage
+              .from(bucket)
+              .remove(objects.slice(i, i + 100).map((r) => r.path))
+            if (removed.error) throw Error('cleanup')
+          }
+        }
+        const removed = await admin.deleteUser(uid)
+        if (removed.error) throw Error('account')
+        return reply({ erased: true })
+      }
       if (backupFor) {
         if (backupFor !== uid) return reply({}, 403)
         const code = Array.from(

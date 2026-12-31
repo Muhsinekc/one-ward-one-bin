@@ -291,3 +291,88 @@ html:not([lang='en']) #journey h2 {
     display: block;
   }
 }
+.hub {
+  overflow-wrap: anywhere;
+}
+.hub progress,
+#sortGame progress {
+  width: 100%;
+  accent-color: #157357;
+}
+.hub h3 {
+  margin: 22px 0 8px;
+}
+.hub button {
+  border: 1px solid #a7cdb7;
+  margin: 5px;
+  padding: 10px 14px;
+}
+.ticket {
+  margin: 16px 0;
+  padding: 16px;
+  background: #f3f6ec;
+  border-radius: 16px;
+}
+.selectedBin {
+  outline: 3px solid #15846a;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 18px;
+}
+.compare {
+  position: relative;
+  aspect-ratio: 4/3;
+}
+.compare img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: contain;
+  background: #153f34;
+}
+.compare img + img {
+  clip-path: inset(0 50% 0 0);
+}
+#sortGame {
+  max-width: 650px;
+}
+#sortGame button {
+  font: bold 16px system-ui;
+  min-height: 92px;
+  color: white;
+  border: 0;
+  border-radius: 12px 12px 25px 25px;
+  cursor: pointer;
+  background: #08734e;
+  border-top: 9px solid #123d32;
+}
+#item {
+  background: #e2efb7;
+  padding: 24px;
+  border-radius: 22px;
+  text-align: center;
+  font-weight: bold;
+  font-size: 22px;
+  cursor: grab;
+}
+#targets:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+#targets button:nth-child(2) {
+  background: #116695;
+}
+#targets button:nth-child(3) {
+  background: #944267;
+}
+#targets button:nth-child(4) {
+  background: #a95316;
+}
+#sortGame #again {
+  min-height: 42px;
+  padding: 12px;
+}
