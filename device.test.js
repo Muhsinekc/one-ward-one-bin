@@ -295,3 +295,81 @@ test('directory files match their rolled-up totals and Kerala ward names resolve
       countWards({ province, district }, index, cities),
   )
 })
+
+import { filterPlaces, navigationRows, pinPair } from './public/explorer.js'
+import { wardSetup } from './public/trial.js'
+test('navigation shapes map to this state and district directory', () => {
+  const get = (id) =>
+    JSON.parse(readFileSync('docs/areas/' + id + '.json', 'utf8'))
+  const index = JSON.parse(readFileSync('docs/places/index.json', 'utf8'))
+  const india = get('india')
+  assert.deepEqual(Object.keys(india).sort(), Object.keys(index).sort())
+  let matched = 0
+  for (const [name, [id, pt, geometry]] of Object.entries(india)) {
+    assert.ok(pinPair(...pt))
+    assert.ok(geometry.length)
+    const districts = get(id)
+    for (const [code, [center, coords]] of Object.entries(districts)) {
+      assert.ok(index[name].some((d) => d[0] === code))
+      assert.ok(pinPair(...center))
+      assert.ok(coords[0][0].length >= 4)
+      matched++
+    }
+  }
+  assert.ok(matched >= 770)
+  assert.equal(Object.keys(get('32')).length, 14)
+})
+test('area jump search respects the selected local body and confirmed ward centres', () => {
+  const options = [
+    { value: '1', text: 'Ward 1 · Market' },
+    { value: '2', text: 'Ward 2 · Lake' },
+  ]
+  const set = [
+    ['East', 'P', 2, 1, null, { 1: ['Market', 11, 76], 2: ['Lake'] }],
+    ['West', 'P', 2, 2, null, { 1: ['Market', 12, 77] }],
+  ]
+  const places = navigationRows(
+    { province: 'Kerala', district: 'Kozhikode', council: 'East Panchayat' },
+    {},
+    set,
+    options,
+  )
+  assert.deepEqual(filterPlaces(places, 'market WAR')[0].pt, [11, 76])
+  assert.equal(places[1].pt, undefined)
+  assert.deepEqual(filterPlaces(places, 'west'), [])
+  assert.equal(pinPair(11.323123, 75.7), '11.32312,75.70000')
+  for (const invalid of [
+    [-10, 76],
+    [12, 99],
+    [Infinity, 70],
+    ['10', 77],
+    [22, NaN],
+  ])
+    assert.equal(pinPair(...invalid), '')
+})
+test('ward setup distinguishes a request from approval, active schedules and actual mapped bins', () => {
+  const before = wardSetup({ role: 'resident', requested: true })
+  assert.ok(before.requested && !before.admin && !before.managed)
+  assert.equal(before.team, null)
+  const r = wardSetup(
+    {
+      role: 'admin',
+      managed: true,
+      team: [{ role: 'crew' }, { role: 'admin' }],
+      cases: [{}, { response: 'resolved' }],
+      resources: [
+        { kind: 'Bin', detail: 'Market\n📍 11.30000,75.70000' },
+        { kind: 'Bin', detail: 'No pin' },
+        { kind: 'Bin', detail: '📍 40.00000,88.00000' },
+        { kind: 'Collection', slot: '2026-07-01T09:00Z' },
+        { kind: 'Route', slot: '2026-08-01T09:00Z' },
+      ],
+    },
+    Date.parse('2026-07-25T12:00Z'),
+  )
+  assert.equal(r.team, 1)
+  assert.equal(r.bins, 3)
+  assert.equal(r.pinned, 1)
+  assert.equal(r.pending, 1)
+  assert.equal(r.slots, 1)
+})
