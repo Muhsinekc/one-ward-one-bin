@@ -26,12 +26,16 @@ export function progress(post) {
     '</ol>'
   )
 }
+export function mediaKind(path) {
+  if (/\.(jpg|jpeg|png)$/i.test(path || '')) return 'Photos'
+  if (/\.(webm|mp4)$/i.test(path || '')) return 'Videos'
+  return null
+}
 export function streamFilter(posts, view) {
   return posts.filter(
     (p) =>
       view === 'Latest' ||
-      (view === 'Photos' && p.media && /\.(jpg|png)$/i.test(p.media)) ||
-      (view === 'Videos' && p.media && /\.(webm|mp4)$/i.test(p.media)) ||
+      (view && view === mediaKind(p.media)) ||
       (view === 'Cleanups' && p.kind === 'Cleanup') ||
       (view === 'Ideas' && p.kind === 'Idea') ||
       (view === 'Reports' && p.kind === 'Issue') ||

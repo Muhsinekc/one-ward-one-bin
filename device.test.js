@@ -181,3 +181,14 @@ test('sightings are for other residents on visible open issues only', () => {
   )
   assert.doesNotMatch(face('<unsafe>'), /&#60;unsafe|<unsafe/)
 })
+import { mediaKind } from './public/community.js'
+test('the post renderer and feed filters agree on uploaded media paths', () => {
+  for (const ext of ['jpg', 'png', 'JPEG', 'mp4', 'webm']) {
+    const media = 'person/attachment.' + ext
+    const expected = ['mp4', 'webm'].includes(ext) ? 'Videos' : 'Photos'
+    assert.equal(mediaKind(media), expected)
+    assert.equal(streamFilter([{ media }], expected).length, 1)
+  }
+  assert.equal(mediaKind('photojpg'), null)
+  assert.equal(mediaKind(undefined), null)
+})

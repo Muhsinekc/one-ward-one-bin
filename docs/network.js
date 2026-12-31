@@ -7,6 +7,7 @@ import {
   witnesses,
   exploreGuest,
   feedTabs,
+  mediaKind,
   streamFilter,
   reactions,
 } from './community.js'
@@ -807,8 +808,8 @@ function card(p) {
     ${blocked(p) ? '<strong class="bad">Returned · Needs reassignment</strong>' : ''}
     <p class="text">${postText(p.message)}</p>
     ${p.stream && p.stream !== 'Unspecified' ? '<small>' + esc(p.stream) + ' waste</small>' : ''}
-    ${p.media ? '<div class="postPicture" data-media="' + esc(p.media) + '">' + action('media', /\\.(webm|mp4)$/.test(p.media) ? '▶ Play video' : 'View photo') + '</div>' : ''}
-    ${p.after_photo ? mediaButton(p.after_photo, 'After photo') + (/\\.(jpg|png)$/.test(p.media) ? action('compare', 'Compare before / after') : '') : ''}
+    ${p.media ? '<div class="postPicture" data-media="' + esc(p.media) + '">' + action('media', mediaKind(p.media) === 'Videos' ? '▶ Load video' : 'View photo') + '</div>' : ''}
+    ${p.after_photo ? mediaButton(p.after_photo, 'After photo') + (mediaKind(p.media) === 'Photos' ? action('compare', 'Compare before / after') : '') : ''}
     ${progress(p)}
     ${p.scheduled ? '<p class="traceLine">' + esc(p.crew_name) + ' · ' + date(p.scheduled) + (p.stage === 'Assigned' && new Date(p.scheduled) < new Date() ? ' · Overdue' : '') + '</p>' : ''}
     ${p.kg ? '<p>' + Number(p.kg) + ' kg · ' + esc(p.destination) + '</p>' : ''}
