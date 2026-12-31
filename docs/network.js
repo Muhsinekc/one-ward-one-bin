@@ -1,3 +1,16 @@
+import {
+  glyph,
+  paint,
+  face,
+  compose,
+  progress,
+  witnesses,
+  exploreGuest,
+  feedTabs,
+  streamFilter,
+  reactions,
+} from './community.js'
+let feedView = 'Latest'
 import { possibleDuplicate, pushControl } from './device.js'
 import { trends, totals, metrics, safety, directory } from './extras.js'
 import { invitation, wardName, pending, trialPanel, blocked } from './trial.js'
@@ -78,12 +91,28 @@ function login(mode = 'signin') {
   tab = 'Feed'
   $('#out').hidden = true
   if (hosted) {
-    root.innerHTML = `<div class="entry"><div class="story"><div><span class="over">ONE WARD ONE BIN · INDIA</span><h1>One country.<br><em>Ward by ward.</em></h1><p>Find your neighbourhood, plan a cleanup and follow waste from pickup to verification.</p><a href="map.html"><strong>Explore the India map →</strong></a></div></div>
- <div class="sheet"><span class="over">COMMUNITY PILOT</span><h2>Explore your ward</h2>
- <p>${action('tour', 'Preview the dashboard', 'quiet')}</p><small>Try sample reports and collection routes without signing in.</small><hr>
- ${invitationNotice()}<h3>Your ward account</h3><p class="muted">Use your device’s screen lock or a security key. No email required.</p>
- <div class="inline">${action('login', 'Sign in with passkey', 'primary')}${action('register', 'Create account')}</div>
- <p id="authError" role="status"></p><small>New here? Create a passkey and keep it synced or backed up. Save a recovery code after signing in. Email accounts are separate.</small><p>${action('lost', 'Recover account')}</p></div></div>`
+    feedView = 'Latest'
+    mediaObserver?.disconnect()
+    $('#joinTop').hidden = false
+    $('#myRoute').hidden = true
+    root.innerHTML = `<div class="guestLayout"><section id="guestStream"></section>
+    <section id="joinWard"><div class="sheet joinCard">
+    <div class="joinIcon">${glyph('users-round')}</div><h2>Join your ward</h2>
+    <p>Share a photo, follow a pickup or plan a cleanup with neighbours.</p>${invitationNotice()}
+    ${action('register', 'Create account', 'deep')}
+    ${action('login', 'Sign in with passkey', 'loginKey')}
+    <p id="authError" role="alert"></p>
+    <small>Use your device’s screen lock. No email needed.</small>
+    ${action('lost', 'Recover account', 'recoverLink')}
+    </div>
+    <div class="guideLinks sheet"><b>Explore the project</b>
+    ${action('tour', 'Preview the dashboard', 'quiet')}
+    <a href="trial.html">Field guide ↗</a><a href="privacy.html">Privacy & guidelines ↗</a></div>
+    </section></div>`
+    exploreGuest($('#guestStream'))
+    paint($('#joinWard'))
+    if (invite || location.hash === '#joinWard')
+      $('#joinWard').scrollIntoView({ block: 'start' })
     return
   }
   const signup = mode === 'signup',
@@ -142,6 +171,10 @@ async function refresh() {
   draw()
 }
 function preview() {
+  if (hosted) {
+    $('#joinTop').hidden = true
+    $('#myRoute').hidden = true
+  }
   demo = true
   tab = 'Operations'
   query = ''
@@ -186,19 +219,24 @@ function preview() {
 }
 function draw() {
   const { posts, role, roles, area: w } = data
+  if (hosted) {
+    $('#myRoute').hidden = demo
+    $('#joinTop').hidden = true
+  }
   const issues = posts.filter((p) => p.kind === 'Issue')
   const verified = issues.filter((p) => p.stage === 'Verified')
   const labels = [
     'Feed',
+    'Following',
+    'Saved',
+    'Alerts',
     ...(!demo ? ['Safety', 'Services', 'Impact'] : []),
     ...(hosted && !demo ? ['Ward trial'] : []),
     ...(role === 'crew' ? ['My pickups'] : []),
     'Issues',
     ...(hosted ? ['Live map', 'Rankings'] : []),
     ...(demo ? [] : ['My posts']),
-    'Saved',
-    'Following',
-    'Alerts',
+
     ...(!demo && role === 'admin' ? ['Moderation'] : []),
     ...(role === 'resident' ? [] : ['Operations']),
     ...(role === 'admin' ? ['Team'] : []),
@@ -225,8 +263,11 @@ function draw() {
          )}</div><small>Based on the latest ${posts.length} ward posts, up to 500. Times shown in India Standard Time.</small>`
      : ''
  }
- ${demo ? '' : '<div class="sheet"><strong>' + (data.managed ? 'Admin verified by project owner' : 'Community ward · no verified admin') + '</strong><div class="toolsRow">' + (!data.managed ? (data.requested ? 'Verification pending' : action('requestAdmin', 'Request admin verification')) : '') + (hosted ? action('backupInfo', 'Account recovery') : '') + '</div><small>Use Report to flag harassment, spam, personal details or an unsafe comment. Reports are reviewed by ward admins when available. Never share private documents or recovery codes.</small></div>'}
+ ${demo ? '' : '<details class="wardHelp"><summary>Ward access & recovery</summary><strong>' + (data.managed ? 'Admin verified by project owner' : 'Community ward · no verified admin') + '</strong><div class="toolsRow">' + (!data.managed ? (data.requested ? 'Verification pending' : action('requestAdmin', 'Request admin verification')) : '') + (hosted ? action('backupInfo', 'Account recovery') : '') + '</div><small>Use Report to flag harassment, spam, personal details or an unsafe comment. Reports are reviewed by ward admins when available. Never share private documents or recovery codes.</small></details>'}
+ ${hosted && tab === 'Feed' && !demo ? compose(data) + feedTabs(feedView) : ''}
+ ${hosted && !demo && tab === 'Feed' ? '<details class="findPosts" ' + (query || filter ? 'open' : '') + '><summary>Search & filter posts</summary>' : ''}
  <div class="filters" ${['Services', 'Impact', 'Safety', 'Team', 'Alerts', 'Live map', 'Rankings', 'Ward trial', 'My pickups'].includes(tab) ? 'hidden' : ''}><input type="search" aria-label="Search ward" placeholder="Search ward posts" value="${esc(query)}"><select aria-label="Collection stage" id="stage"><option value="">All stages</option>${['Reported', 'Assigned', 'Collected', 'Verified'].map((s) => '<option ' + (filter === s ? 'selected' : '') + '>' + s + '</option>').join('')}</select>${tab === 'Operations' ? action('export', 'Export CSV') : ''}</div>
+ ${hosted && !demo && tab === 'Feed' ? '</details>' : ''}
 ${
   !demo && tab === 'Feed'
     ? '<div class="toolsRow">' +
@@ -248,9 +289,24 @@ ${
  <div id="entries"></div>
  ${demo ? '' : '<p class="muted">Your member ID · ' + esc(uid) + '<br>Share this ID with your ward administrator only when requesting a crew role. Ward ID · ' + w.id + '</p>'}`
   list()
+  if (hosted) {
+    const row = root.querySelector('.navRow')
+    const current = row?.querySelector('[aria-pressed=true]')
+    if (current && row.scrollWidth > row.clientWidth)
+      row.scrollLeft =
+        current.offsetLeft -
+        row.offsetLeft -
+        row.clientWidth / 2 +
+        current.offsetWidth / 2
+    paint(root)
+  }
 }
 function matching() {
-  return data.posts
+  return (
+    hosted && tab === 'Feed' && !demo
+      ? streamFilter(data.posts, feedView)
+      : data.posts
+  )
     .filter((p) => {
       if (
         tab === 'My pickups' &&
@@ -283,7 +339,9 @@ function matching() {
         : 0,
     )
 }
+let mediaObserver
 function list() {
+  mediaObserver?.disconnect()
   const box = $('#entries')
   pulse?.leaveMap()
   if (tab === 'Services') {
@@ -355,7 +413,34 @@ function list() {
   }
   box.innerHTML =
     matching().map(card).join('') ||
-    '<div class="sheet"><h2>No matching posts</h2><p>New ward reports will appear here.</p></div>'
+    (hosted && !demo && tab === 'Feed' && !data.posts.length
+      ? '<div class="sheet emptyFeed">' +
+        glyph('sprout') +
+        '<h2>Start the first conversation</h2><p>Share a local recycling tip or suggest a spot for a cleanup. Only use public landmarks.</p>' +
+        action('publish', 'Write the first post', 'deep') +
+        '</div>'
+      : '<div class="sheet"><h2>No matching posts</h2><p>Try another filter or search.</p></div>')
+  if (hosted) {
+    paint(box)
+    if (
+      tab === 'Feed' &&
+      feedView === 'Photos' &&
+      'IntersectionObserver' in window
+    ) {
+      mediaObserver = new IntersectionObserver((entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting || !target.isConnected) continue
+          mediaObserver.unobserve(target)
+          loadMedia(target).catch(() => {
+            target.innerHTML = action('media', 'Reload photo')
+          })
+        }
+      })
+      box
+        .querySelectorAll('.postPicture[data-media]')
+        .forEach((el) => mediaObserver.observe(el))
+    }
+  }
 }
 async function loadMedia(el) {
   const path = el.dataset.media
@@ -374,6 +459,13 @@ async function loadMedia(el) {
     media.controls = true
     media.preload = 'metadata'
     media.playsInline = true
+    media.onplay = () => {
+      for (const video of root.querySelectorAll('video'))
+        if (video !== media) video.pause()
+    }
+    media.onended = () => {
+      media.currentTime = 0
+    }
   } else {
     media.loading = 'lazy'
     media.alt = 'Resident upload'
@@ -676,7 +768,11 @@ function card(p) {
         (admin ? action('ban', 'Suspend posting') : '')
     if ((admin || mine) && !p.after_photo)
       ops += action('after', 'Add after photo')
-    if (p.kind === 'Cleanup' && Date.parse(p.starts) > Date.now())
+    if (
+      (!hosted || !['Feed', 'Saved', 'Following', 'My posts'].includes(tab)) &&
+      p.kind === 'Cleanup' &&
+      Date.parse(p.starts) > Date.now()
+    )
       ops += action('attend', p.joined ? 'Leave cleanup' : 'Join cleanup')
     ops +=
       '<a target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' +
@@ -684,6 +780,43 @@ function card(p) {
         'One Ward One Bin · See post #' + p.id + ' in your ward: ' + base,
       ) +
       '">WhatsApp ↗</a>'
+  }
+  if (hosted && !demo) {
+    const comments = p.history.filter((h) => h.kind === 'Comment')
+    const social =
+      tab === 'Feed' || ['Saved', 'Following', 'My posts'].includes(tab)
+    let details =
+      ops +
+      (admin || (mine && p.stage === 'Reported')
+        ? action('delete', 'Delete', 'danger')
+        : '')
+    if (social)
+      ops =
+        '<details class="management"><summary>Post options & reporting</summary><div class="toolsRow">' +
+        details +
+        '</div></details>'
+    else ops = '<div class="toolsRow">' + details + '</div>'
+    const followup = comments.at(-1)
+    return `<article class="sheet wardPost" data-id="${p.id}">
+    <div class="postHead">${face(p.name)}<div><strong>${esc(p.name)}</strong><small>#${p.id} · ${date(p.created)}${p.edited ? ' · Edited' : ''}</small></div><span class="chip ${p.stage}">${esc(issue ? p.stage : p.kind)}</span></div>
+    ${p.hidden ? '<strong class="bad">Hidden from residents</strong>' : ''}
+    ${admin && p.reasons?.length ? '<p class="bad">Reports · ' + p.reasons.map(esc).join(' · ') + '</p>' : ''}
+    ${p.bio || p.avatar ? '<details><summary>About this member</summary>' + (p.avatar ? mediaButton(p.avatar, 'Profile photo') : '') + '<small>' + esc(p.bio) + '</small></details>' : ''}
+    ${p.starts ? '<p>Cleanup · ' + date(p.starts) + ' · ' + Number(p.participants) + ' attending</p>' : ''}
+    ${p.kind === 'Cleanup' && Date.parse(p.starts) > Date.now() && social ? action('attend', p.joined ? 'Leave cleanup' : 'Join cleanup', 'deep') : ''}
+    ${blocked(p) ? '<strong class="bad">Returned · Needs reassignment</strong>' : ''}
+    <p class="text">${postText(p.message)}</p>
+    ${p.stream && p.stream !== 'Unspecified' ? '<small>' + esc(p.stream) + ' waste</small>' : ''}
+    ${p.media ? '<div class="postPicture" data-media="' + esc(p.media) + '">' + action('media', /\\.(webm|mp4)$/.test(p.media) ? '▶ Play video' : 'View photo') + '</div>' : ''}
+    ${p.after_photo ? mediaButton(p.after_photo, 'After photo') + (/\\.(jpg|png)$/.test(p.media) ? action('compare', 'Compare before / after') : '') : ''}
+    ${progress(p)}
+    ${p.scheduled ? '<p class="traceLine">' + esc(p.crew_name) + ' · ' + date(p.scheduled) + (p.stage === 'Assigned' && new Date(p.scheduled) < new Date() ? ' · Overdue' : '') + '</p>' : ''}
+    ${p.kg ? '<p>' + Number(p.kg) + ' kg · ' + esc(p.destination) + '</p>' : ''}
+    ${witnesses(p, mine)}
+    ${reactions(p, mine)}
+    ${followup ? '<p class="lastReply"><strong>' + esc(followup.name || 'Member') + '</strong> ' + esc(followup.note.slice(0, 120)) + '</p>' : ''}
+    ${p.history.length ? '<details><summary>Replies & activity (' + p.history.length + ')</summary>' + p.history.map((h) => eventText(p, h)).join('') + '</details>' : ''}
+    ${ops}</article>`
   }
   return `<div class="sheet" data-id="${p.id}"><div class="between"><strong>#${p.id} · ${esc(p.name)}</strong><span class="chip ${p.stage}">${issue ? p.stage : p.kind}</span></div>
  ${p.hidden ? '<strong>Hidden from residents</strong>' : ''}
@@ -875,6 +1008,18 @@ function exportCSV() {
 }
 async function click(b) {
   const op = b.dataset.action
+  if (b.dataset.view && data) {
+    filter = ''
+    feedView = b.dataset.view
+    draw()
+    return
+  }
+  if (op === 'quick') {
+    reportForm('publish')
+    $('#editor [name=kind]').value = b.dataset.kind
+    $('#editor [name=message]').focus()
+    return
+  }
   if (op === 'pushOn' || op === 'pushOff') {
     await pushControl(client, op === 'pushOn')
     return toast(
@@ -882,6 +1027,7 @@ async function click(b) {
     )
   }
   if (op === 'tag') {
+    feedView = 'Latest'
     query = b.dataset.item
     draw()
     return
@@ -900,6 +1046,7 @@ async function click(b) {
     return refresh()
   }
   if (b.dataset.tab) {
+    feedView = 'Latest'
     tab = b.dataset.tab
     if (tab === 'Alerts' && !demo) {
       query = ''
@@ -935,7 +1082,11 @@ async function click(b) {
     location.href = base
     return
   }
-  if (op === 'tour') return preview()
+  if (op === 'tour') {
+    preview()
+    root.scrollIntoView({ block: 'start' })
+    return
+  }
   if (op === 'lost')
     return form(
       'Recover account',
@@ -955,6 +1106,12 @@ async function click(b) {
   if (op === 'profile') {
     pulse?.leaveMap()
     return profile()
+  }
+  if (op === 'refreshTracker') {
+    await refresh()
+    dialog.close()
+    $('#myRoute').click()
+    return
   }
   if (op === 'refresh') return refresh()
   if (op === 'export') return exportCSV()
@@ -996,6 +1153,21 @@ async function click(b) {
     ].includes(op)
   )
     return routeAction(op, b, p)
+  if (op === 'sighting') {
+    const result = await rpc('sighting', {
+      id: p.id,
+      version: p.version,
+      observed: !p.sighted,
+    })
+    p.sighted = !p.sighted
+    p.sightings = result.sightings
+    const entry = b.closest('.witness')
+    entry.outerHTML = witnesses(p, false)
+    const el = root.querySelector('[data-id="' + p.id + '"] .witness')
+    paint(el)
+    el.querySelector('button').focus({ preventScroll: true })
+    return
+  }
   if (['save', 'like', 'follow'].includes(op)) {
     await rpc(op, { id: p.id })
     return refresh()
@@ -1165,6 +1337,7 @@ async function submit(f) {
       throw e
     }
     tab = 'Feed'
+    feedView = 'Latest'
     filter = ''
     query = ''
   } else {
@@ -1318,6 +1491,7 @@ async function init() {
   if (!session) return login()
   uid = session.user.id
   $('#out').hidden = false
+  if (hosted) $('#joinTop').hidden = true
   if (!hosted && new URLSearchParams(location.search).get('recover'))
     return form(
       'New password',
@@ -1341,3 +1515,54 @@ else
     login()
     fail(e)
   })
+
+if (hosted) {
+  $('#myRoute').onclick = () => {
+    if (!data?.posts || demo) return
+    const jobs = data.posts.filter(
+      (p) =>
+        p.kind === 'Issue' &&
+        !p.hidden &&
+        (p.author === uid || p.saved || p.crew === uid),
+    )
+    const slots = (data.resources || [])
+      .filter(
+        (r) =>
+          ['Route', 'Collection'].includes(r.kind) &&
+          Date.parse(r.slot) >= Date.now(),
+      )
+      .slice(0, 3)
+    dialog.innerHTML =
+      '<div class="between"><h2>My pickup tracker</h2>' +
+      action('close', 'Close') +
+      '</div><p>Latest recorded stages for your reports, saved pickups and assigned stops. Times are in IST.</p>' +
+      (slots.length
+        ? '<h3>Upcoming in your ward</h3>' +
+          slots
+            .map((r) => '<p>' + esc(r.title) + ' · ' + date(r.slot) + '</p>')
+            .join('')
+        : '') +
+      (jobs
+        .map(
+          (p) =>
+            '<div class="ticket"><b>#' +
+            p.id +
+            ' · ' +
+            esc(p.message.split('📍')[0].slice(0, 96)) +
+            '</b>' +
+            progress(p) +
+            (p.scheduled
+              ? '<p>Scheduled · ' + date(p.scheduled) + '</p>'
+              : '') +
+            (p.kg
+              ? '<p>' + Number(p.kg) + ' kg · ' + esc(p.destination) + '</p>'
+              : '') +
+            '</div>',
+        )
+        .join('') ||
+        '<p>Save a report or post an issue to track it here.</p>') +
+      action('refreshTracker', 'Refresh status', 'deep')
+    dialog.showModal()
+    paint(dialog)
+  }
+}

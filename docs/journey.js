@@ -1,3 +1,4 @@
+import { makeFinder } from './sort-guide.js'
 import { street } from './ward-scene.js'
 const ml = localStorage.getItem('language') === 'ml'
 const t = (en, mal) => (ml ? mal : window.journeyText?.(en) || en)
@@ -83,18 +84,35 @@ const trip = hero.querySelector('#trip')
 const toggle = hero.querySelector('#followTruck')
 const sort = document.querySelector('#sortModal')
 const compact = matchMedia('(max-width:940px)')
-let stream = 1,
+const local = (en, hi, ml, ta) =>
+  ({ hi, ml, ta })[document.documentElement.lang] || en
+const shortcut = document.querySelector('#myRoute')
+if (shortcut) hero.querySelector('.tripTools').append(shortcut)
+const cab = document.createElement('button')
+cab.className = 'cab'
+cab.type = 'button'
+cab.setAttribute(
+  'aria-label',
+  local('Explore the truck route', 'ट्रक की यात्रा', 'യാത്ര കാണുക', 'லாரி பயணம்'),
+)
+cab.innerHTML = '<span>' + icon('play') + '<b></b></span>'
+cab.onclick = () => toggle.click()
+hero.querySelector('.scene').append(cab)
+let selectedItem = ''
+let stream = 0,
   step = 0,
   playing = false,
   timer
 const stageNames = () => [
   t('At home', 'വീട്ടിൽ'),
-  t('Collection', 'ശേഖരണം'),
+  stream === 3
+    ? local('Drop-off', 'जमा केंद्र', 'കൈമാറ്റം', 'ஒப்படைப்பு')
+    : t('Collection', 'ശേഖരണം'),
   t('On the road', 'യാത്രയിൽ'),
   paths[stream][6],
 ]
 function renderBins() {
-  panel.innerHTML = `<div class="binHead"><h3>${t('Which bin?', 'ഏത് ബിൻ?')}</h3><button class="closeBins" aria-label="Close">${icon('x')}</button></div><p>${t('Pick a bin to explore its route.', 'യാത്ര അറിയാൻ ഒരു ബിൻ തിരഞ്ഞെടുക്കുക.')}</p><div class="binRow">${paths.map(bin).join('')}</div><div class="binDetail" aria-live="polite"></div><button class="trace">${icon('route')}${t('See the journey', 'യാത്ര കാണുക')}</button><small>${t('Illustrative colours. Check local collection rules.', 'നിറങ്ങൾ മാതൃക മാത്രം. പ്രാദേശിക നിർദേശങ്ങൾ പാലിക്കുക.')}</small>`
+  panel.innerHTML = `<div class="binHead"><h3>${t('Which bin?', 'ഏത് ബിൻ?')}</h3><button class="closeBins" aria-label="Close">${icon('x')}</button></div><p>${t('Pick a bin to explore its route.', 'യാത്ര അറിയാൻ ഒരു ബിൻ തിരഞ്ഞെടുക്കുക.')}</p><label class="finder">${icon('search')}<input id="findItem" type="search" autocomplete="off" maxlength="60" aria-label="Find a waste item" placeholder="${local('Search an item, e.g. banana', 'वस्तु खोजें, जैसे केला', 'ഉദാ. പഴം, കുപ്പി', 'எ.கா. பழம், பாட்டில்')}"></label><div id="foundItems" role="status"></div><div class="binRow">${paths.map(bin).join('')}</div><div class="binDetail" aria-live="polite"></div><button class="trace">${icon('route')}${t('See the journey', 'യാത്ര കാണുക')}</button><small>${t('Illustrative colours. Check local collection rules.', 'നിറങ്ങൾ മാതൃക മാത്രം. പ്രാദേശിക നിർദേശങ്ങൾ പാലിക്കുക.')}</small>`
   panel.querySelector('.closeBins').onclick = () => sort.close()
   panel.querySelector('.trace').onclick = () => {
     sort.close()
@@ -103,9 +121,30 @@ function renderBins() {
   panel
     .querySelectorAll('.bin')
     .forEach((b, i) => (b.onclick = () => choose(i)))
+  makeFinder(
+    panel,
+    choose,
+    paths.map((p) => p[0]),
+    local(
+      'No match. Check with your local collection team.',
+      'स्थानीय टीम से पूछें।',
+      'പ്രാദേശിക സംഘത്തോട് ചോദിക്കുക.',
+      'உள்ளூர் குழுவிடம் கேளுங்கள்.',
+    ),
+  )
   choose(stream)
 }
-function choose(i) {
+function choose(i, item = '') {
+  selectedItem = item
+  if (!item) {
+    panel.querySelector('#findItem').value = ''
+    panel.querySelector('#foundItems').replaceChildren()
+  }
+  hero.dataset.stream = i
+  cab.querySelector('b').textContent = paths[i][6]
+  panel.querySelector('.trace').innerHTML =
+    icon('route') + paths[i][0] + ' → ' + paths[i][6]
+  window.lucide?.createIcons({ root: panel.querySelector('.trace') })
   stream = i
   stop()
   step = 0
@@ -113,7 +152,7 @@ function choose(i) {
     .querySelectorAll('.bin')
     .forEach((b, n) => b.setAttribute('aria-pressed', n === i))
   panel.querySelector('.binDetail').innerHTML =
-    '<strong>' + paths[i][4] + '</strong><p>' + paths[i][5] + '</p>'
+    '<strong>' + (item || paths[i][4]) + '</strong><p>' + paths[i][5] + '</p>'
   if (!trip.hidden) draw()
 }
 function stop() {
@@ -123,7 +162,7 @@ function stop() {
 function draw() {
   const p = paths[stream]
   const text = [
-    p[4],
+    selectedItem || p[4],
     p[5],
     t(
       'The vehicle carries this stream to the designated destination without mixing it with other waste.',
@@ -132,6 +171,9 @@ function draw() {
     p[7],
   ]
   hero.dataset.stop = step
+  cab.querySelector('b').textContent = stageNames()[step]
+  hero.classList.toggle('rolling', playing)
+  hero.querySelector('.scene').classList.add('inTransit')
   trip.innerHTML = `<div class="tripHead"><select aria-label="Waste stream">${paths.map((path, i) => '<option value="' + i + '" ' + (stream === i ? 'selected' : '') + '>' + path[0] + '</option>').join('')}</select><strong>${t('Example route · No live GPS', 'മാതൃകാ യാത്ര · തത്സമയ GPS അല്ല')}</strong><button id="playTrip" aria-label="${playing ? 'Pause' : 'Play'}">${icon(playing ? 'pause' : 'play')}</button><button id="closeTrip" aria-label="Close route">${icon('x')}</button></div>
  <div class="stops">${stageNames()
    .map(
@@ -176,13 +218,16 @@ function start() {
   toggle.setAttribute('aria-expanded', 'true')
   playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
   draw()
-  hero.scrollIntoView({ block: 'nearest' })
+  hero.scrollIntoView({ block: 'start' })
 }
 function close() {
   stop()
   trip.hidden = true
   toggle.setAttribute('aria-expanded', 'false')
   delete hero.dataset.stop
+  hero.classList.remove('rolling')
+  hero.querySelector('.scene').classList.remove('inTransit')
+  cab.querySelector('b').textContent = paths[stream][6]
 }
 toggle.onclick = () => (trip.hidden ? start() : close())
 hero.querySelector('#openBins').onclick = () => {
@@ -205,6 +250,28 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 renderBins()
+const mini = document.createElement('div')
+mini.className = 'miniBins'
+mini.innerHTML =
+  '<button type="button" class="miniTitle">' +
+  t('Which bin?', 'ഏത് ബിൻ?') +
+  icon('search') +
+  '</button>' +
+  paths
+    .map((p, i) =>
+      bin(p, i)
+        .replace('data-stream=', 'data-mini-stream=')
+        .replace(' aria-pressed="false"', ''),
+    )
+    .join('')
+mini.onclick = (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  hero.querySelector('#openBins').click()
+  if (b.dataset.miniStream) choose(Number(b.dataset.miniStream))
+  else panel.querySelector('#findItem').focus()
+}
+hero.append(mini)
 export function showJourney(visible) {
   hero.hidden = !visible
   if (!visible) close()

@@ -60,18 +60,18 @@ writeFileSync(
   )
     .replace(
       '</head>',
-      `<link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="home.css">
+      `<link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="home.css"><link rel="stylesheet" href="community.css">
     <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="app-192.png"><meta name="theme-color" content="#124737">
     <script defer src="icons.js"></script><script defer src="leaflet/leaflet.js"></script>
     <script type="module" src="home.js"></script></head>`,
     )
     .replace(
       '<span>INDIA</span>',
-      `<select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option></select>`,
+      `<nav class="topLinks" aria-label="Explore"><a href="#workspace"><i data-lucide="layout-grid"></i>Community</a><a href="map.html"><i data-lucide="map"></i>India map</a><a href="sort.html"><i data-lucide="gamepad-2"></i>Play & learn</a><a href="trial.html"><i data-lucide="book-open"></i>Field guide</a></nav><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option></select><a id="joinTop" href="#joinWard">Join in</a>`,
     )
     .replace(
       '<div class="wrap" id="workspace">',
-      `<div id="journey"></div>
+      `<div id="journey"></div><button id="myRoute" type="button" hidden><i data-lucide="list-checks"></i>My tracker</button>
     <div class="homeGrid"><aside><div class="card" id="binPanel"></div></aside><section id="portal"><div class="wrap" id="workspace">`,
     )
     .replace(
@@ -79,17 +79,21 @@ writeFileSync(
       `</section></div><dialog id="sortModal"></dialog><dialog id="editor">`,
     )
     .replace(
-      '<span aria-current="page">Shared ward network</span>',
-      '<a href="#workspace">My ward ↓</a><a href="trial.html">Field guide</a><a href="sort.html">Play & learn</a><a href="privacy.html">Privacy</a><button id="install">Install app</button>',
-    )
-    .replace(
       '<script defer src="/supabase.js"',
       '<script defer src="passkeys.js"></script><script defer src="/supabase.js"',
     )
+    .replace(
+      /<div class="modeBar">[\s\S]*?<\/div>/,
+      '<nav class="modeBar" aria-label="Shortcuts"><a href="#workspace"><i data-lucide="house"></i>Feed</a><a href="map.html"><i data-lucide="map"></i>India map</a><a href="sort.html"><i data-lucide="gamepad-2"></i>Play</a><a href="trial.html"><i data-lucide="book-open"></i>Guide</a></nav>',
+    )
+    .replace(
+      '</body>',
+      '<footer class="communityFoot"><a href="privacy.html">Privacy & guidelines</a><a href="?preview=1">Dashboard preview</a><button id="install">Install app</button></footer></body>',
+    )
     .replace('<body>', '<body data-hosted>')
     .replace(
-      '<a href="/">Local community</a',
-      '<a href="?preview=1">Dashboard preview</a',
+      'Ward network · One Ward One Bin',
+      'One Ward One Bin · Community waste action across India',
     )
     .replaceAll('="/', '="./'),
 )
@@ -107,6 +111,10 @@ copy(
 )
 copy('node_modules/@simplewebauthn/browser/LICENSE.md', 'passkeys-LICENSE.md')
 for (const name of [
+  'community.js',
+  'community.css',
+  'sort-guide.js',
+  'cleanup.webp',
   'extras.js',
   'device.js',
   'shift.html',

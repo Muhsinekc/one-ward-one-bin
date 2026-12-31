@@ -114,3 +114,70 @@ test('checkpoint excludes repositories, deduplicates media and detects changed f
   writeFileSync(join(out, 'media', '0'), 'corrupt')
   assert.throws(() => verify(out), /Media check/)
 })
+
+import { findItems } from './public/sort-guide.js'
+import {
+  streamFilter,
+  progress,
+  witnesses,
+  reactions,
+  face,
+} from './public/community.js'
+test('sorting guide uses known items across four languages and avoids unknown matches', () => {
+  for (const [word, stream] of [
+    ['banana', 0],
+    ['केला', 0],
+    ['കുപ്പി', 1],
+    ['நாப்கின்', 2],
+    ['bulb', 3],
+    [' NewSpaper ', 1],
+  ])
+    assert.equal(findItems(word)[0][0], stream)
+  assert.deepEqual(findItems('unknown mixture'), [])
+  assert.deepEqual(findItems(' '), [])
+})
+test('community filters keep the server order and separate media types', () => {
+  const posts = [
+    { kind: 'Issue', saved: true, media: 'photo.jpg' },
+    { kind: 'Cleanup', media: 'clip.webm' },
+    { kind: 'Idea', media: 'video.mp4' },
+    { kind: 'Idea' },
+  ]
+  for (const [view, index] of [
+    ['Photos', [0]],
+    ['Videos', [1, 2]],
+    ['Cleanups', [1]],
+    ['Reports', [0]],
+    ['Latest', [0, 1, 2, 3]],
+    ['Saved', [0]],
+    ['Ideas', [2, 3]],
+  ])
+    assert.deepEqual(
+      streamFilter(posts, view),
+      index.map((i) => posts[i]),
+    )
+})
+test('sightings are for other residents on visible open issues only', () => {
+  const post = {
+    author: 'sample',
+    kind: 'Issue',
+    stage: 'Assigned',
+    sightings: 3,
+  }
+  assert.match(witnesses(post, false), /I saw this too/)
+  assert.doesNotMatch(witnesses(post, true), /I saw this too/)
+  for (const delta of [
+    { hidden: true },
+    { stage: 'Verified' },
+    { stage: 'Collected' },
+    { kind: 'Cleanup' },
+  ])
+    assert.equal(witnesses({ ...post, ...delta }, false), '')
+  assert.equal(progress({ ...post, kind: 'Idea' }), '')
+  assert.equal(progress(post).match(/aria-current="step"/g).length, 1)
+  assert.match(
+    reactions({ ...post, liked: true }, false),
+    /aria-pressed="true" data-action="like"/,
+  )
+  assert.doesNotMatch(face('<unsafe>'), /&#60;unsafe|<unsafe/)
+})

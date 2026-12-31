@@ -182,7 +182,10 @@ document.querySelector('#journey').addEventListener('click', (e) => {
   if (!e.target.closest('[data-missed]')) return
   const btn = document.querySelector('[data-action=publish]')
   if (!btn) {
-    document.querySelector('#workspace').scrollIntoView()
+    ;(
+      document.querySelector('#joinWard') ||
+      document.querySelector('#workspace')
+    ).scrollIntoView()
     return
   }
   btn.click()
@@ -191,3 +194,34 @@ document.querySelector('#journey').addEventListener('click', (e) => {
 })
 await import('./journey.js')
 window.lucide?.createIcons()
+
+const workspace = document.querySelector('#workspace')
+for (const link of document.querySelectorAll('a[href="#workspace"]')) {
+  link.addEventListener('click', () =>
+    workspace.querySelector('[data-tab="Feed"]')?.click(),
+  )
+}
+function addSections() {
+  const row = workspace.querySelector('.navRow')
+  if (!row || row.parentElement.classList.contains('sections')) return
+  const sections = document.createElement('div')
+  sections.className = 'sections'
+  row.replaceWith(sections)
+  const expand = document.createElement('button')
+  expand.type = 'button'
+  expand.className = 'expandNav'
+  expand.title = 'Show all ward sections'
+  expand.setAttribute('aria-label', expand.title)
+  expand.setAttribute('aria-expanded', 'false')
+  expand.innerHTML = '<i data-lucide="chevron-down"></i>'
+  expand.onclick = () => {
+    const open = sections.classList.toggle('allSections')
+    expand.setAttribute('aria-expanded', String(open))
+    expand.title = open ? 'Collapse ward sections' : 'Show all ward sections'
+    expand.setAttribute('aria-label', expand.title)
+  }
+  sections.append(row, expand)
+  window.lucide?.createIcons({ root: expand })
+}
+new MutationObserver(addSections).observe(workspace, { childList: true })
+addSections()

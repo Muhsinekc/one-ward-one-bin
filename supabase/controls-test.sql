@@ -15,10 +15,19 @@ if public.india_network('feed')->>'role'<>'resident' then raise exception 'Self 
 perform owob.approve_ward(a,w,'QA only');
 perform set_config('request.jwt.claim.sub',c::text,true); perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'session_id',c)::text,true);
  pid:=(public.india_network('publish','{"kind":"Issue","message":"Temporary record"}')->>'id')::bigint;
+ begin perform public.india_network('sighting',jsonb_build_object('id',pid,'version',0,'observed',true));
+ raise exception 'author endorsement';exception when others then if sqlerrm not like 'Check the current%' then raise;end if;end;
  begin perform public.india_network('crew',jsonb_build_object('target',b));raise exception 'resident escalation';exception when others then if sqlerrm<>'Ward administrator required' then raise;end if;end;
  perform set_config('request.jwt.claim.sub',a::text,true); perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'session_id',a)::text,true);
  perform public.india_network('crew',jsonb_build_object('target',b,'checked','yes'));
  perform set_config('request.jwt.claim.sub',b::text,true); perform set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',b)::text,true);
+ for i in 1..2 loop
+ r:=public.india_network('sighting',jsonb_build_object('id',pid,'version',0,'observed',true));
+ if r->>'sightings' is distinct from '1' then raise exception 'duplicate endorsement';end if;
+ end loop;
+ if public.india_network('feed')#>>'{posts,0,sighted}' is distinct from 'true' then raise exception 'own mark';end if;
+ r:=public.india_network('sighting',jsonb_build_object('id',pid,'version',0,'observed',false));
+ if r->>'sightings' is distinct from '0' then raise exception 'withdrawal';end if;
  perform public.india_network('flag',jsonb_build_object('id',pid,'message','QA flag'));
  begin perform public.india_network('hide',jsonb_build_object('id',pid,'message','QA hide'));raise exception 'crew abuse';exception when others then if sqlerrm<>'Ward administrator required' then raise;end if;end;
  perform set_config('request.jwt.claim.sub',a::text,true); perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'session_id',a)::text,true);
@@ -68,6 +77,7 @@ perform set_config('request.jwt.claim.sub',c::text,true); perform set_config('re
  perform set_config('request.jwt.claim.sub',a::text,true); perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'session_id',a)::text,true);
  if public.ward_pulse('trucks',w)<>'[]' then raise exception 'Location retained';end if;
  begin perform public.ward_pulse('share',w,18,73,pid);raise exception 'Invalid access';exception when others then if sqlerrm not like 'Active crew%' then raise;end if;end;
+ begin perform public.india_network('sighting',jsonb_build_object('id',pid,'version',4,'observed',true));raise exception 'closed endorsement';exception when others then if sqlerrm not like 'Check the current%' then raise;end if;end;
  perform public.india_network('verify',jsonb_build_object('id',pid,'version',4,'message','Receipt checked'));
  r:=public.india_network('feed');
  if r#>>'{posts,0,stage}' is distinct from 'Verified' or r#>>'{posts,0,likes}' is distinct from '1' then raise exception 'Bad result';end if;

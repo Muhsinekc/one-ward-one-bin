@@ -4,6 +4,14 @@ A community platform for residents across India to document waste issues, organi
 
 [Open the public website](https://muhsinekc.github.io/one-ward-one-bin/) · [Field guide](https://muhsinekc.github.io/one-ward-one-bin/trial.html) · [Working together](CONTRIBUTING.md) · [Operator and recovery guide](OPERATIONS.md)
 
+## Community and sorting
+
+A guest can open the example feed and try a like, save or sample reply without posting. These examples are fictional and reset on reload. After sign-in, the feed shows records for the selected ward. Choose a composer shortcut, filter photos and videos or follow a neighbour. Photos loads visible images on demand as you scroll. Videos require an explicit tap.
+
+Use **I saw this too** to corroborate another member's open issue. Each account contributes at most once per report. Editing or reopening a report resets the observation count. These observations do not verify work. **My tracker** shows the latest recorded state of your own, saved or assigned reports and upcoming coordinator-entered slots. The moving truck explains a sample process independent of the tracker.
+
+Try **Which bin?** and search for an item, then choose a suggestion to see its route. The guide covers a short list of example items. Check with the local collector for unknown or mixed items. The practice game remains available under Play.
+
 ## Public pilot
 
 - The home page includes the truck, sorting journey, India map, field guide and a practice game. The dashboard preview uses sample data. Sign in with a passkey for the shared ward.
