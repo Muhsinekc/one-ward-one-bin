@@ -1,32 +1,32 @@
 <!doctype html>
 <html lang="en">
   <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ogwlouufkyoabdnuccmv.supabase.co wss://ogwlouufkyoabdnuccmv.supabase.co; img-src 'self' data: blob: https://ogwlouufkyoabdnuccmv.supabase.co https://tile.openstreetmap.org; media-src 'self' blob: https://ogwlouufkyoabdnuccmv.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ogwlouufkyoabdnuccmv.supabase.co wss://ogwlouufkyoabdnuccmv.supabase.co https://nominatim.openstreetmap.org; img-src 'self' data: blob: https://ogwlouufkyoabdnuccmv.supabase.co https://tile.openstreetmap.org; media-src 'self' blob: https://ogwlouufkyoabdnuccmv.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>One Ward One Bin · Community waste action across India</title>
-    <link rel="icon" href="./icon.svg" />
+    <link rel="icon" href="./ward-logo.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./journey.css" />
     <link rel="stylesheet" href="./network.css" />
     <script defer src="passkeys.js"></script><script defer src="./supabase.js"></script>
     <script type="module" src="./network.js"></script>
-  <link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="home.css"><link rel="stylesheet" href="community.css">
+  <link rel="stylesheet" href="leaflet/leaflet.css"><link rel="stylesheet" href="home.css"><link rel="stylesheet" href="community.css"><link rel="stylesheet" href="atlas.css">
     <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="app-192.png"><meta name="theme-color" content="#124737">
     <script defer src="icons.js"></script><script defer src="leaflet/leaflet.js"></script>
     <script type="module" src="home.js"></script></head>
   <body data-hosted>
     <header>
       <div class="netBar">
-        <a href="./"><img width="35" src="./icon.svg" alt="" />One Ward One Bin</a
-        ><nav class="topLinks" aria-label="Explore"><a href="#workspace"><i data-lucide="layout-grid"></i>Community</a><a href="map.html"><i data-lucide="map"></i>India map</a><a href="sort.html"><i data-lucide="gamepad-2"></i>Play & learn</a><a href="trial.html"><i data-lucide="book-open"></i>Field guide</a></nav><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option></select><a id="joinTop" href="#joinWard">Join in</a><button id="out" hidden>Sign out</button>
+        <a href="./"><img width="49" height="46" src="./ward-logo.svg" alt="" /><strong>One Ward,<br>One Bin</strong></a
+        ><nav class="topLinks" aria-label="Explore"><a href="#atlas">Waste map</a><a href="#workspace">Community reports</a><a href="#journey">Bins &amp; truck</a><a href="trial.html">Volunteer hub</a></nav><button class="pileCTA" type="button" data-report-pile><i data-lucide="map-pin-plus"></i>Report waste</button><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ml">മലയാളം</option><option value="ta">தமிழ்</option></select><a id="joinTop" href="#joinWard">Join in</a><button id="out" hidden>Sign out</button>
       </div>
     </header>
-    <nav class="modeBar" aria-label="Shortcuts"><a href="#workspace"><i data-lucide="house"></i>Feed</a><a href="map.html"><i data-lucide="map"></i>India map</a><a href="sort.html"><i data-lucide="gamepad-2"></i>Play</a><a href="trial.html"><i data-lucide="book-open"></i>Guide</a></nav>
-    <div id="journey"></div><button id="myRoute" type="button" hidden><i data-lucide="list-checks"></i>My tracker</button>
+    <nav class="modeBar" aria-label="Shortcuts"><a href="#atlas"><i data-lucide="map"></i>Map</a><a href="#workspace"><i data-lucide="layout-grid"></i>Feed</a><a href="#journey"><i data-lucide="truck"></i>Truck</a><a href="sort.html"><i data-lucide="gamepad-2"></i>Play</a><a href="trial.html"><i data-lucide="book-open"></i>Guide</a></nav>
+    <main id="atlas" aria-label="Public waste map"></main><div id="journey"></div><button id="myRoute" type="button" hidden><i data-lucide="list-checks"></i>My tracker</button>
     <div class="homeGrid"><aside><div class="card" id="binPanel"></div></aside><section id="portal"><div class="wrap" id="workspace"><p>Opening the ward network…</p></div>
     </section></div><dialog id="sortModal"></dialog><dialog id="editor"></dialog>
     <div id="toast" role="status" hidden></div>
-  <footer class="communityFoot"><a href="privacy.html">Privacy & guidelines</a><a href="?preview=1">Dashboard preview</a><button id="install">Install app</button></footer></body>
+  <footer class="communityFoot"><a href="sort.html">Play &amp; learn</a><a href="privacy.html#directory">Map sources</a><a href="privacy.html">Privacy & guidelines</a><a href="?preview=1">Dashboard preview</a><button id="install">Install app</button></footer></body>
 </html>
