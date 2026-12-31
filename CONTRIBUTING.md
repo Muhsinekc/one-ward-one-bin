@@ -27,3 +27,9 @@ git push -u origin HEAD
 ```
 
 Stage other intended files explicitly. Open a pull request, request review and resolve conversations. After merge pull main on both computers. Pages serves docs/ from main. Git pushes sync committed files only. If a release fails, revert the offending change on a new branch and rebuild docs. A Git revert does not roll back a database. Use a reviewed forward migration and restore only into an isolated environment first.
+
+## Release checks
+
+Target main through a pull request. Bring the branch up to date, let **Ward checks** finish and resolve conversations. The owner can merge a passing change while a second maintainer is unavailable. Use a second reviewer for identity, privacy and production database work whenever possible. Never share one login. For dependency updates that change browser bundles, run the build locally and commit the regenerated files on the same branch.
+
+Migration timestamps in this checkout match the hosted migration history. If you previously used different timestamps on a local test stack, compare the SQL and reconcile its history before applying more migrations. Never replay a production migration just to change a filename.

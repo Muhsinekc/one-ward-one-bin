@@ -2,6 +2,16 @@
 
 A community platform for residents across India to document waste issues, organise cleanups and discuss solutions.
 
+[Open the public website](https://muhsinekc.github.io/one-ward-one-bin/) · [Field guide](https://muhsinekc.github.io/one-ward-one-bin/trial.html) · [Working together](CONTRIBUTING.md) · [Operator and recovery guide](OPERATIONS.md)
+
+## Public pilot
+
+- The home page includes the truck, sorting journey, India map, field guide and a practice game. The dashboard preview uses sample data. Sign in with a passkey for the shared ward.
+- **Safety** includes private cases, appeals, muted and blocked members, session management, optional device alerts, recovery codes and confirmed self-service deletion. Verified administrators have a review queue. The operator must check unstaffed wards.
+- **Services** lists coordinator-entered collection windows, routes, vehicles, organisations and recycling facilities. Bins have QR labels and reported levels. Service pins are optional. The map lets you toggle layers. Workers can record their shift and open the offline pickup log on a personal device.
+- **Impact** summarises reported activity and verified work in the recent feed. Reporters can edit eligible posts and comments, reply, attach comparison photos, join cleanups and search tags. Duplicate hints check visible open issues with matching text or pins. WhatsApp sharing opens a user-controlled handoff.
+- No official affiliation, live national fleet or automated forecasts are implied. Run a supervised trial before relying on the results.
+
 ![Community preview](preview.png)
 
 ## Open and edit from a phone
@@ -37,7 +47,7 @@ Open [the sample dashboard](http://127.0.0.1:4317/network.html?preview=1) after 
 
 Shared sign-in, profiles, reports, comments and attachments use the dedicated Supabase project. No local records transfer automatically. Local backups do not cover cloud data. Use only non-sensitive media. Signed media links expire after ten minutes. Source clones point to the same shared service unless reconfigured in board.js, server.js and public/network.js.
 
-Before a wider trial configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) and allow the actual network.html and network.html?recover=1 redirect URLs in Supabase Auth for each trusted origin. Open verification and recovery links in the initiating browser. Keep email confirmation enabled.
+For the separate email workflow, before a wider trial configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) and allow the actual network.html and network.html?recover=1 redirect URLs in Supabase Auth for each trusted origin. Open verification and recovery links in the initiating browser. Keep email confirmation enabled.
 
 ### Verification and safety
 
@@ -139,9 +149,9 @@ Residents can change their display name and default ward. A report keeps its ori
 
 [Open One Ward One Bin](https://muhsinekc.github.io/one-ward-one-bin/) or [share a meeting pin](https://muhsinekc.github.io/one-ward-one-bin/map.html). GitHub Pages publishes only docs/ from main. Run `npm ci` and `node build-pages.js` after editing the public sources and commit the generated docs alongside the changes. Never copy local data into docs.
 
-The public site uses discoverable passkeys. Choose Create account once, save the passkey in a synced password manager or on a security key, then use Sign in with passkey. Each registration creates a separate account. A second device needs access to the same passkey. After setting up your ward, open Account recovery, confirm the same passkey and store the one-time code privately. Only its digest is stored. A new code replaces the old one. Use Recover account on the login page to replace a lost passkey, then create a fresh recovery code. Existing access tokens can remain valid until expiry. Without a code or synced passkey, access cannot be restored. There is no email reset for these accounts. The local email workflow is separate. The public map and demo require no account.
+The public site uses discoverable passkeys. Choose Create account once, save the passkey in a synced password manager or on a security key, then use Sign in with passkey. Each registration creates a separate account. A second device needs access to the same passkey. After setting up your ward, open Account recovery, confirm the same passkey and store the one-time code privately. Only its digest is stored. A new code replaces the old one. Use Recover account on the login page to replace a lost passkey, then create a fresh recovery code. The shared ward RPC also checks for an active session. Previously issued access tokens and signed media links may last until expiry on other services. Without a code or synced passkey, access cannot be restored. There is no email reset for these accounts. The local email workflow is separate. The public map and demo require no account.
 
-The ward-passkey Edge Function verifies WebAuthn on the server via SimpleWebAuthn. It accepts unauthenticated challenges and requires user verification before issuing any session. Deploy with JWT verification disabled only for this function. Apply the passkey migration first. Supabase provides server-only database and Auth credentials to the function. Never put them in docs. Random .invalid addresses are internal identifiers and cannot receive mail. No email is sent. The private tables hold public keys and short-lived single-use challenges.
+The ward-passkey Edge Function verifies WebAuthn on the server via SimpleWebAuthn. It accepts unauthenticated challenges and requires user verification before issuing any session. See OPERATIONS.md for the individual Edge Function authorization checks. Apply the passkey migration first. Supabase provides server-only database and Auth credentials to the function. Never put them in docs. Random .invalid addresses are internal identifiers and cannot receive mail. No email is sent. The private tables hold public keys and short-lived single-use challenges.
 
 The site origin is https://muhsinekc.github.io. All projects under this origin share browser storage. Publish only trusted code on this hostname. Moving to a different hostname requires an account migration plan. The pilot caps challenge requests across the whole site at 40 registrations and 200 sign-ins per five minutes. Review rate limits, abuse protection and recovery before expansion.
 
@@ -161,9 +171,9 @@ The public homepage always shows the sorting guide and an illustrated truck jour
 
 - Live map groups pinned, unresolved visible issues in the latest 500 ward posts into 0.005 degree cells. Colours indicate report counts, not measured pollution. Preview hotspots and scores are fictional.
 - Rankings use verified resolutions divided by all visible issues created in the past 30 days. Only managed wards with at least five reports qualify. The highest 20 scores appear. Scores reflect reported work and should not be interpreted as independent cleanliness audits.
-- Supabase Realtime sends an account-specific change signal while the site is open. Alerts refresh on opening. Background push is not enabled.
-- On duty, assigned crew can select a pickup and start GPS sharing with browser permission. Only share while in the collection vehicle. The position comes from the crew device and is rounded to three decimal places. Only the assigned worker and ward administrators can see the approximate position. Updates run every 20 seconds with the map visible. Stop before leaving the vehicle. The last point stops displaying after two minutes without updates. Explicit stop or assignment changes delete it. A stale database row left after a disconnect is purged on the next share. No route history is stored.
-- Install app uses the browser install prompt when available and provides manual instructions otherwise. The service worker caches only the public application shell for offline sorting. Live data, sign-in and map tiles require connectivity.
+- Supabase Realtime sends an account-specific change signal while the site is open. Alerts refresh on opening. Device alerts are optional under Safety. Browser support varies.
+- On duty, assigned crew can select a pickup and start GPS sharing with browser permission. Only share while in the collection vehicle. The position comes from the crew device and is rounded to three decimal places. Only the assigned worker and ward administrators can see the approximate position. Updates run every 20 seconds with the map visible. Stop before leaving the vehicle. The last point stops displaying after two minutes without updates. Explicit stop or assignment changes delete it. A stale database row left after a disconnect is purged by a scheduled job every five minutes. No route history is stored.
+- Install app uses the browser install prompt when available and provides manual instructions otherwise. The service worker caches only the public application shell for offline sorting and a device-only pickup log. Live data, sign-in and map tiles require connectivity.
 - Build with node build-pages.js and run npm test. Apply Supabase migrations in order. Realtime requires the ward_signal table in the supabase_realtime publication. Check deployment and account isolation before expanding participation.
 
 ## First ward trial

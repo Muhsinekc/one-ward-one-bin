@@ -173,6 +173,11 @@ export function safety(data, uid) {
           .map((x) => '<p>' + esc(x.event) + ' · ' + date(x.created) + '</p>')
           .join('')
       : '') +
+    (globalThis.document?.body?.hasAttribute('data-hosted')
+      ? '<h3>Device alerts</h3><p>Optional. Show a generic notification on this device when a new alert arrives. Your browser may show it on the lock screen. Use Alerts for the details.</p>' +
+        button('pushOn', 'Enable device alerts') +
+        button('pushOff', 'Turn off device alerts')
+      : '') +
     '<h3>Sessions</h3>' +
     data.devices
       .map(

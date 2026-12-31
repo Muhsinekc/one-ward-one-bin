@@ -8,10 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
@@ -28,11 +28,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Verify public release
         run: |
+          url="https://muhsinekc.github.io/one-ward-one-bin"
           for attempt in {1..24}; do
-            url="https://muhsinekc.github.io/one-ward-one-bin"
-            if curl -fsS --max-time 12 "$url/?release=$GITHUB_SHA&retry=$attempt" | grep -q 'id="journey"' && curl -fsS --max-time 12 "$url/trial.html" | grep -qi 'shift'; then exit 0; fi
+            matched=true
+            for file in index.html network.js shift.html sw.js; do
+              if ! curl -fsS --max-time 12 "$url/$file?release=$GITHUB_SHA&retry=$attempt" -o "$RUNNER_TEMP/ward-page" || ! cmp -s "$RUNNER_TEMP/ward-page" "docs/$file"; then
+                matched=false
+                break
+              fi
+            done
+            if [ "$matched" = true ]; then exit 0; fi
             sleep 10
           done
           exit 1

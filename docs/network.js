@@ -1,3 +1,4 @@
+import { possibleDuplicate, pushControl } from './device.js'
 import { trends, totals, metrics, safety, directory } from './extras.js'
 import { invitation, wardName, pending, trialPanel, blocked } from './trial.js'
 import { street } from './ward-scene.js'
@@ -118,6 +119,10 @@ async function refresh() {
   data = result
   if (data.needsProfile) return profile(!!invite)
   if (invite && !pending(invite, data.profile)) clearInvite()
+  if (hosted && location.hash === '#alerts') {
+    tab = 'Alerts'
+    history.replaceState(null, '', base)
+  }
   if (hosted && /^#bin=\d+$/.test(location.hash)) {
     tab = 'Services'
     const id = location.hash.slice(5)
@@ -301,6 +306,7 @@ function list() {
       jobs.length +
       '</h2><p>Earliest first · IST. Refresh before starting a stop. Use your phone only when parked. Record measured weight and facility, or return a blocked pickup for review.</p>' +
       action('refresh', 'Refresh assignments') +
+      '<p><a href="shift.html" target="_blank" rel="noopener">Open offline pickup log ↗</a></p>' +
       '</div>' +
       (jobs.map(card).join('') ||
         '<p>No active pickups assigned to you in this ward.</p>')
@@ -558,7 +564,10 @@ async function routeAction(op, b, p) {
       ]) +
         field('Public name', 'title', '', 'maxlength="80"') +
         '<label>Window start or expected arrival · IST<input name="when" type="datetime-local"></label><small>For routes, list stops in order. Publish only verified public information. Never include private addresses, phone numbers or vehicle plates.</small>' +
-        note,
+        note.replace('500', '375') +
+        '<div class="pinTools">' +
+        action('pin', 'Add a public service location') +
+        '<output id="chosen"></output><span id="clearPin"></span></div><div id="picker"></div>',
       'Publish entry',
     )
   if (op === 'retire')
@@ -632,7 +641,10 @@ function card(p) {
     if (data.role === 'crew' && p.crew === uid && p.stage === 'Assigned')
       ops +=
         action('collect', 'Record collection') +
-        action('returnPickup', 'Unable to collect')
+        action('returnPickup', 'Unable to collect') +
+        '<a href="shift.html#' +
+        p.id +
+        '" target="_blank" rel="noopener">Save offline ↗</a>'
     if (admin && p.stage === 'Collected')
       ops += action('verify', 'Verify receipt')
     if (admin && p.stage !== 'Reported') ops += action('reopen', 'Reopen')
@@ -863,6 +875,12 @@ function exportCSV() {
 }
 async function click(b) {
   const op = b.dataset.action
+  if (op === 'pushOn' || op === 'pushOff') {
+    await pushControl(client, op === 'pushOn')
+    return toast(
+      op === 'pushOn' ? 'Device alerts enabled.' : 'Device alerts disabled.',
+    )
+  }
   if (op === 'tag') {
     query = b.dataset.item
     draw()
@@ -1037,7 +1055,12 @@ async function submit(f) {
   const d = Object.fromEntries(new FormData(f))
   if (op === 'confirmErase' && d.confirm === 'DELETE')
     return authenticate('login', { eraseFor: uid })
-  if (op === 'resource' && d.when) d.when += ':00+05:30'
+  if (op === 'resource') {
+    if (d.when) d.when += ':00+05:30'
+    if (d.message.trim().length < 2) throw Error('Describe this service.')
+    if (validPin($('#chosen').value))
+      d.message = d.message.trim() + '\n📍 ' + $('#chosen').value
+  }
   if (op === 'after') {
     d.photo = await upload(d.afterFile)
     delete d.afterFile
@@ -1094,6 +1117,16 @@ async function submit(f) {
     if (!d.message) throw Error('Describe what happened before publishing.')
     const pin = $('#chosen').value
     if (validPin(pin)) d.message += '\n📍 ' + pin
+    const match = d.kind === 'Issue' && possibleDuplicate(data.posts, d.message)
+    if (
+      match &&
+      !confirm(
+        'Open issue #' +
+          match.id +
+          ' has the same description or pin. Cancel to check that issue first. Publish a separate report?',
+      )
+    )
+      return
     if (d.message.length > 1500)
       throw Error(
         'Shorten the message by ' +
@@ -1266,6 +1299,11 @@ root.addEventListener('change', (e) => {
 $('#out').onclick = () =>
   guard($('#out'), async () => {
     await pulse?.stop()
+    if (hosted)
+      await Promise.race([
+        pushControl(client, false, true).catch(() => {}),
+        new Promise((done) => setTimeout(done, 2500)),
+      ])
     const { error } = await client.auth.signOut({ scope: 'local' })
     if (error) throw error
     loadId++

@@ -85,6 +85,27 @@ export function clusters(posts) {
   }
   return [...cells.values()]
 }
+export function servicePins(resources = []) {
+  return resources.flatMap((r) => {
+    const pin = r.detail?.match(/\n📍 (\d{1,2}\.\d{5}),(\d{1,2}\.\d{5})$/u)
+    if (!pin || +pin[1] < 6 || +pin[1] > 37.6 || +pin[2] < 68 || +pin[2] > 97.6)
+      return []
+    const group =
+      r.kind === 'Bin'
+        ? 'Bins'
+        : r.kind === 'Recycling centre'
+          ? 'Recycling'
+          : 'Other services'
+    return [
+      {
+        lat: +pin[1],
+        lng: +pin[2],
+        group,
+        label: [r.kind, r.title, r.capacity].filter(Boolean).join(' · '),
+      },
+    ]
+  })
+}
 export async function panel(box, tab, data, demo, uid) {
   const ticket = generation
   box.innerHTML =
@@ -135,7 +156,7 @@ export async function panel(box, tab, data, demo, uid) {
     return
   }
   desc.textContent =
-    'Unresolved issues grouped into roughly 500 m cells from recent ward posts. Yellow = 1, orange = 2–4, red = 5+. Only pinned reports appear.'
+    'Unresolved issues grouped into roughly 500 m cells from recent ward posts. Yellow = 1, orange = 2–4, red = 5+. Use the layers menu to filter pinned services and reports.'
   body.innerHTML =
     '<div id="pulseMap"></div><p id="truckStatus" role="status"></p>'
   const status = body.querySelector('#truckStatus')
@@ -154,6 +175,28 @@ export async function panel(box, tab, data, demo, uid) {
     attribution:
       '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(view)
+  const layers = { 'Open reports': L.layerGroup().addTo(view) }
+  const places = servicePins(data.resources)
+  for (const place of places) {
+    layers[place.group] ??= L.layerGroup().addTo(view)
+    const popup = document.createElement('span')
+    popup.textContent = place.label
+    L.circleMarker([place.lat, place.lng], {
+      radius: 9,
+      weight: 2,
+      color: 'white',
+      fillOpacity: 1,
+      fillColor:
+        place.group === 'Bins'
+          ? '#005c9a'
+          : place.group === 'Recycling'
+            ? '#008653'
+            : '#7835b1',
+    })
+      .bindPopup(popup)
+      .addTo(layers[place.group])
+  }
+  L.control.layers({}, layers, { collapsed: true }).addTo(view)
   for (const x of cells)
     L.circle([x.lat, x.lng], {
       radius: 240,
@@ -161,13 +204,13 @@ export async function panel(box, tab, data, demo, uid) {
       fillOpacity: 0.52,
     })
       .bindPopup(x.n + ' unresolved')
-      .addTo(view)
+      .addTo(layers['Open reports'])
   const fit = (items) =>
     view.fitBounds(
       items.map((x) => [x.lat, x.lng]),
       { padding: [25, 25], maxZoom: 14 },
     )
-  if (cells.length) fit(cells)
+  if (cells.length || places.length) fit([...cells, ...places])
   else
     view.fitBounds([
       [6, 68],
@@ -199,7 +242,7 @@ export async function panel(box, tab, data, demo, uid) {
           )
           .addTo(vehicles)
       if (rows.length && first) {
-        fit([...cells, ...rows])
+        fit([...cells, ...places, ...rows])
         first = false
       }
       status.textContent =

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <link rel="icon" href="icon.svg" />
+    <title>Offline pickup log · One Ward One Bin</title>
+    <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="shift.css" />
+    <script src="shift.js" defer></script>
+  </head>
+  <body class="fieldGuide">
+    <main>
+      <nav>
+        <a href="./#workspace">← My ward</a> ·
+        <a href="trial.html">Field guide</a>
+      </nav>
+      <p>COLLECTION CREW &nbsp; / &nbsp; ON THIS DEVICE</p>
+      <h1>Offline pickup log</h1>
+      <p>
+        Record a stop while parked. Anyone using this browser can see saved
+        notes, even after sign-out. Use your own device and keep personal
+        details out.
+      </p>
+      <form autocomplete="off">
+        <label
+          >Pickup number<input
+            name="job"
+            inputmode="numeric"
+            required
+            pattern="[1-9][0-9]{0,14}"
+            placeholder="e.g. 42"
+        /></label>
+        <label
+          >Outcome<select name="reason">
+            <option value="">Collected</option>
+            <option>Access blocked</option>
+            <option>Waste not found</option>
+            <option>Equipment unavailable</option>
+            <option>Unsafe to collect</option>
+            <option>Collection point closed</option>
+            <option>Other obstacle</option>
+          </select></label
+        >
+        <label
+          >Weight in kg<input
+            name="kg"
+            type="number"
+            inputmode="decimal"
+            min="0.01"
+            step="0.01"
+            max="999999"
+            required
+        /></label>
+        <label
+          >Receiving facility<input
+            name="facility"
+            minlength="2"
+            maxlength="100"
+            required
+        /></label>
+        <button>Save on this device</button>
+      </form>
+      <p role="status"></p>
+      <h2>Waiting for review</h2>
+      <p>
+        When online, open My pickups and refresh assignments. Check each number
+        and enter the result once. Remove the note here after confirmation.
+        Notes never sync automatically. Clearing browser data erases them.
+      </p>
+      <div id="entries"></div>
+    </main>
+  </body>
+</html>

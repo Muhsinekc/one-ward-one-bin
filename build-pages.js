@@ -108,6 +108,10 @@ copy(
 copy('node_modules/@simplewebauthn/browser/LICENSE.md', 'passkeys-LICENSE.md')
 for (const name of [
   'extras.js',
+  'device.js',
+  'shift.html',
+  'shift.js',
+  'shift.css',
   'privacy.html',
   'sort.html',
   'sort.js',
